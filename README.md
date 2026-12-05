@@ -1,6 +1,10 @@
 # Swim Visual Coach
 
-Interactive visual coaching system for Total Immersion freestyle instruction.
+Interactive visual coaching for Total Immersion freestyle. The app shows
+the stroke from angles a swimmer can't see in the water — body position,
+rotation, arm path and timing — in interactive 3D views you can orbit,
+pause and step through, so a cue like "rotate from the hips" becomes
+something you can watch instead of imagine.
 
 ## Stack
 

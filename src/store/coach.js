@@ -20,6 +20,19 @@ function readProgress(key) {
   }
 }
 
+// Each earned drill has its own key, so two tabs can save independently.
+function readCompletedDrills() {
+  const completed = { ...readProgress(LEGACY_PROGRESS_KEY), ...readProgress(PROGRESS_KEY) };
+  try {
+    for (const id of DRILL_ORDER) {
+      if (localStorage.getItem(`${PROGRESS_KEY}:${id}`) === '1') completed[id] = true;
+    }
+  } catch {
+    // Legacy records and in-memory practice still work when storage is restricted.
+  }
+  return completed;
+}
+
 export const useCoach = create((set, get) => ({
   drill: 'superman',
   mode: 'correct',
@@ -45,7 +58,7 @@ export const useCoach = create((set, get) => ({
     if (get().hydrated || typeof window === 'undefined') return;
     // Keep v2 as a recovery copy, and merge it with mastery earned since the
     // redesign. The old v1 records included drills that were merely opened.
-    const completed = { ...readProgress(LEGACY_PROGRESS_KEY), ...readProgress(PROGRESS_KEY) };
+    const completed = readCompletedDrills();
     let showOnboarding = true;
     let drill = 'superman';
     try {
@@ -102,10 +115,10 @@ export const useCoach = create((set, get) => ({
     const key = id ?? get().drill;
     if (!DRILL_ORDER.includes(key)) return;
     const already = Boolean(get().completed[key]);
-    const completed = { ...get().completed, [key]: true };
+    const completed = { ...readCompletedDrills(), ...get().completed, [key]: true };
     set({ completed, celebration: !already });
     try {
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(completed));
+      localStorage.setItem(`${PROGRESS_KEY}:${key}`, '1');
     } catch {
       /* ignore quota */
     }

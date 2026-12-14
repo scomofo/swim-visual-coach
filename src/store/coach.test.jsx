@@ -12,6 +12,16 @@ import {
 afterEach(() => vi.restoreAllMocks());
 
 describe('saved mastery', () => {
+  it('keeps drills finished in two tabs with different in-memory progress', () => {
+    useCoach.getState().hydrate();
+    useCoach.getState().markComplete('superman');
+    useCoach.setState({ completed: {} });
+    useCoach.getState().markComplete('flutter');
+    useCoach.setState({ completed: {}, hydrated: false });
+    useCoach.getState().hydrate();
+    expect(useCoach.getState().completed).toEqual({ superman: true, flutter: true });
+  });
+
   it('resumes the last selected drill without awarding mastery', () => {
     useCoach.getState().setDrill('rhythm');
     expect(localStorage.getItem(SESSION_KEY)).toBe('rhythm');

@@ -7,7 +7,11 @@ import {
   Pause,
   Play,
   RotateCcw,
+  StepBack,
+  StepForward,
 } from 'lucide-react';
+import { getProfile } from '../../lib/swim/profiles';
+import { phaseTargets } from '../../lib/swim/timeline';
 import { cn } from '../../lib/utils';
 import { useCoach } from '../../store/coach';
 import { VoicePicker } from './VoicePicker';
@@ -33,6 +37,67 @@ function Chip({ active, onClick, children, disabled = false, title }) {
     </button>
   );
 }
+function MotionControls({ drill, mode }) {
+  const phase = useCoach((s) => s.hudPhase);
+  const spl = useCoach((s) => s.hudSpl);
+  const time = useCoach((s) => s.hudTime);
+  const step = useCoach((s) => s.stepFrame);
+  const jump = useCoach((s) => s.jumpToPhase);
+  const compare = drill === 'comparison';
+  const targets = phaseTargets(getProfile(drill, compare ? 'correct' : mode));
+  return (
+    <div className="motion-controls">
+      <div role="group" aria-label="Frame controls" className="frame-controls">
+        <button
+          type="button"
+          aria-label="Previous frame"
+          title="Back one frame (,)"
+          onClick={() => step(-1)}
+        >
+          <StepBack className="size-4" aria-hidden="true" />
+        </button>
+        <span className="motion-time">{time.toFixed(2)} s</span>
+        <button
+          type="button"
+          aria-label="Next frame"
+          title="Forward one frame (.)"
+          onClick={() => step(1)}
+        >
+          <StepForward className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="phase-readout">
+        <span>{phase}</span>
+        {spl !== null && (
+          <span
+            className="stroke-count"
+            title="Hand entries since the demonstration lane last reset"
+          >
+            {compare ? 'Efficient · ' : ''}
+            {spl} {spl === 1 ? 'stroke' : 'strokes'} this length
+          </span>
+        )}
+      </div>
+      {targets.length > 0 && (
+        <div className="jump-controls" role="group" aria-label="Jump to a stroke phase">
+          <span className="control-label">Jump to</span>
+          {targets.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="control-chip"
+              aria-label={'Next ' + name.toLowerCase()}
+              onClick={() => jump(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PlaybackDock() {
   const playing = useCoach((s) => s.playing);
   const speed = useCoach((s) => s.speed);
@@ -42,8 +107,6 @@ export function PlaybackDock() {
   const guides = useCoach((s) => s.guides);
   const audio = useCoach((s) => s.audio);
   const focus = useCoach((s) => s.focus);
-  const phase = useCoach((s) => s.hudPhase);
-  const spl = useCoach((s) => s.hudSpl);
   const drill = useCoach((s) => s.drill);
   const setPlaying = useCoach((s) => s.setPlaying);
   const restartPlayback = useCoach((s) => s.restartPlayback);
@@ -57,6 +120,7 @@ export function PlaybackDock() {
   const compare = drill === 'comparison';
   return (
     <section className="playback-dock" aria-label="Playback and view controls">
+      <MotionControls drill={drill} mode={mode} />
       <div className="dock-primary">
         <div className="playback-group">
           <button
@@ -81,11 +145,7 @@ export function PlaybackDock() {
           >
             <RotateCcw className="size-4" aria-hidden="true" />
           </button>
-          <div
-            className="control-group"
-            role="group"
-            aria-label="Playback speed"
-          >
+          <div className="control-group" role="group" aria-label="Playback speed">
             <span className="control-label">Speed</span>
             <div className="segmented-control">
               {SPEEDS.map((s) => (
@@ -102,25 +162,13 @@ export function PlaybackDock() {
             <span className="comparison-caption">Both forms, side by side</span>
           ) : (
             <div className="segmented-control">
-              <Chip
-                active={mode === 'correct'}
-                onClick={() => setMode('correct')}
-              >
+              <Chip active={mode === 'correct'} onClick={() => setMode('correct')}>
                 Efficient
               </Chip>
               <Chip active={mode === 'error'} onClick={() => setMode('error')}>
                 Common error
               </Chip>
             </div>
-          )}
-        </div>
-        <div className="phase-readout">
-          <span className="control-label">Movement</span>
-          <span>{phase}</span>
-          {spl > 0 && (
-            <small title="Illustrative profile value, not a measurement of your swimming">
-              ~{spl} strokes / length
-            </small>
           )}
         </div>
       </div>
@@ -140,18 +188,12 @@ export function PlaybackDock() {
             ))}
           </div>
         </div>
-        <div
-          className="display-options"
-          role="group"
-          aria-label="Display options"
-        >
+        <div className="display-options" role="group" aria-label="Display options">
           <Chip
             active={ghost && !compare}
             disabled={compare}
             title={
-              compare
-                ? 'This lesson already shows both forms'
-                : 'Overlay the alternative form · G'
+              compare ? 'This lesson already shows both forms' : 'Overlay the alternative form · G'
             }
             onClick={() => setGhost(!ghost)}
           >

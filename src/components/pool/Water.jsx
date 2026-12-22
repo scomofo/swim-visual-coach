@@ -1,6 +1,12 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { usePlaybackFrame } from "../../hooks/usePlaybackFrame";
+import { useFrame } from "@react-three/fiber";
+import { useCoach } from "../../store/coach";
+// Keep the face clear at peak breath while preserving the lighting variation.
+const RIPPLE_SCALE = 0.25;
+const WAVES = [0.016, 0.01, 0.008];
+export const MAX_WAVE_HEIGHT = RIPPLE_SCALE * WAVES.reduce((sum, wave) => sum + wave, 0);
+
 const waterVert = (
   /* glsl */
   `
@@ -10,11 +16,11 @@ const waterVert = (
   void main() {
     // Use world height: the plane's local Y becomes depth after rotation.
     vec4 world = modelMatrix * vec4(position, 1.0);
-    float w1 = sin(world.x * 0.55 + uTime * 0.7) * 0.016;
-    float w2 = sin(world.z * 0.85 + uTime * 0.95) * 0.01;
-    float w3 = sin((world.x + world.z) * 0.35 + uTime * 0.45) * 0.008;
+    float w1 = sin(world.x * 0.55 + uTime * 0.7) * ${WAVES[0]};
+    float w2 = sin(world.z * 0.85 + uTime * 0.95) * ${WAVES[1]};
+    float w3 = sin((world.x + world.z) * 0.35 + uTime * 0.45) * ${WAVES[2]};
     vWave = w1 + w2 + w3;
-    world.y += vWave;
+    world.y += vWave * ${RIPPLE_SCALE};
     vWorld = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
@@ -78,15 +84,17 @@ const floorFrag = (
   }
 `
 );
-function Water() {
+function Water({ clock }) {
+  const reducedMotion = useCoach((s) => s.reducedMotion);
   const waterMat = useRef(null);
   const floorMat = useRef(null);
   const waterUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
   const floorUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
-  usePlaybackFrame((_, dt) => {
-    if (waterMat.current) waterMat.current.uniforms.uTime.value += dt;
-    if (floorMat.current) floorMat.current.uniforms.uTime.value += dt;
-  }, { ambient: true });
+  useFrame(() => {
+    if (reducedMotion) return;
+    if (waterMat.current) waterMat.current.uniforms.uTime.value = clock.current;
+    if (floorMat.current) floorMat.current.uniforms.uTime.value = clock.current;
+  });
   return <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[12.5, 0, 0]} renderOrder={1}>
         <planeGeometry args={[28, 5.2, 80, 28]} />

@@ -1,10 +1,23 @@
 # Swim Visual Coach
 
-Interactive visual coaching for Total Immersion freestyle. The app shows
-the stroke from angles a swimmer can't see in the water — body position,
-rotation, arm path and timing — in interactive 3D views you can orbit,
-pause and step through, so a cue like "rotate from the hips" becomes
-something you can watch instead of imagine.
+Study Total Immersion freestyle from five fixed camera angles. Pick one
+coaching cue, compare efficient form with a common error, and inspect the
+swimmer's position at the moment a hand enters the water.
+
+## Inspect a stroke
+
+- In **Two-Beat Kick**, select **Entry timing**. The swimmer pauses at entry
+  and highlights the entering hand and opposite leg. Choose **Entry** again
+  to see the other side.
+- In **Head Roll Breathing**, select **One goggle** for a close-up. Choose
+  **Breath** to inspect the next turn.
+- Use the frame buttons or press `,` and `.` to move back or forward by 1/30
+  of a second. Frame steps and jumps pause playback. Press Space to resume
+  when the lesson background has focus.
+- The count follows each hand entry since the demonstration last crossed
+  the end of the lane. It also updates when you step backwards. In the
+  paired view, the count follows the efficient swimmer. It describes the
+  animation and does not measure your own stroke count.
 
 ## Stack
 
@@ -27,7 +40,7 @@ npm run build
 
 Pull requests run the full check suite on Node.js 20 and 22.
 
-To check the production app in Chromium, including the GitHub Pages sub-path:
+Run these checks in Chromium using the GitHub Pages base path.
 
 ```bash
 npx playwright install --with-deps chromium
@@ -45,7 +58,7 @@ for the checked flows and a preview of the design.
 
 ## Features
 
-- 3D lane with a skeletal freestyle swimmer
+- 3D lane with an articulated freestyle swimmer
 - Correct vs common-error motion profiles
 - Ghost overlay and side-by-side comparison
 - Hydrodynamic drag readout (form, wave, skin)
@@ -55,8 +68,10 @@ for the checked flows and a preview of the design.
 - Breathing and rhythm coaching
 - Playback, restart, camera, and guide controls, with selectable focal points
 - Keyboard shortcuts, accessible onboarding, and reduced-motion support
-- Spoken drill narration with a selectable voice (turn on **Narrate**, then pick a voice; the choice is remembered)
-- Self-hosted fonts and responsive desktop, laptop, and narrow layouts
+- Spoken drill narration with a saved voice preference where supported
+- Self-hosted fonts and responsive desktop, laptop, and phone layouts
+- Lesson notes and navigation remain available if 3D rendering fails
+- A warning when progress can only be kept in memory
 
 ## Curriculum Progression
 
@@ -77,22 +92,20 @@ for the checked flows and a preview of the design.
 
 ## Hydrodynamic drag
 
-The lane scores three sources of drag on every frame:
+The lane illustrates three sources of drag.
 
 - **Form** — the hole the body punches (head lift, hanging hips, wide recovery)
 - **Wave** — splash, bounce, and bow wave
 - **Skin** — extra friction from thrashy kicking
 
 Quiet water is the tell. Switch **Efficient** and **Common error**, then use **Head-on** to see the frontal plate.
-These values describe the demonstration's motion profile; they are illustrative,
-not measurements of the person using the app.
+These estimates describe the animated swimmer only.
 
 ## Future Systems
 
 - AI voice-guided coaching
 - Swim telemetry integration
 - Camera-based stroke analysis
-- SPL auto-counting
 - Mobile poolside mode
 - Exportable social clips
 

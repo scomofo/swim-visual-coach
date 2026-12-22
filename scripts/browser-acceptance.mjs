@@ -160,6 +160,48 @@ try {
     'pause, restart, playback speed, form comparison, and persistent cue selection',
   );
 
+  const waitForMotion = async (text) => {
+    await page.locator('.motion-controls').getByText(text, { exact: true }).waitFor();
+  };
+  await button(page, 'Single Switch').click();
+  await button(page, 'High elbow').click();
+  await waitForMotion('Right catch');
+  await pressed(page, 'High elbow');
+  await pressed(page, 'Mail slot', false);
+  await pressed(page, 'Anchor the hand', false);
+  assert.match(await page.locator('.cue-caption').innerText(), /elbow/);
+  await button(page, 'Mail slot').click();
+  await waitForMotion('Left entry');
+  await pressed(page, 'High elbow', false);
+  await pressed(page, 'Mail slot');
+  await button(page, 'Head Roll Breathing').click();
+  await button(page, 'One goggle').click();
+  await waitForMotion('Breath');
+  await pressed(page, 'Head-on');
+  await shot(page, 'one-goggle');
+  await button(page, 'Two-Beat Kick').click();
+  await button(page, 'Entry timing').click();
+  await waitForMotion('Left entry');
+  await waitForMotion('1 stroke this length');
+  const time = page.locator('.motion-time');
+  const stamp = await time.innerText();
+  await button(page, 'Next frame').click();
+  await page.waitForFunction((original) =>
+    document.querySelector('.motion-time').innerText !== original, stamp);
+  await button(page, 'Previous frame').click();
+  await waitForMotion(stamp);
+  await button(page, 'Next entry').click();
+  await waitForMotion('Right entry');
+  await waitForMotion('2 strokes this length');
+  await button(page, 'Next catch').click();
+  await waitForMotion('Right catch');
+  await button(page, 'Restart demonstration').click();
+  await waitForMotion('0 strokes this length');
+  await waitForMotion('0.00 s');
+  assert.equal(await button(page, 'Play').isVisible(), true);
+  await button(page, 'Superman Glide').click();
+  record('independent cues, entry counts, breathing, frame stepping and stroke navigation');
+
   for (const name of ['Side', '3/4', 'Overhead', 'Head-on', 'Under']) {
     await button(page, name).click();
     await pressed(page, name);
@@ -302,6 +344,66 @@ try {
   await browser.close();
   browser = await launchBrowser();
 
+  const mobile = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  observe(mobile);
+  await mobile.goto(url, { waitUntil: 'networkidle' });
+  const start = button(mobile, 'Begin practice');
+  const action = await start.boundingBox();
+  assert.ok(action.y >= 0 && action.y + action.height <= 390, 'landscape start button fits');
+  const instructions = mobile.getByRole('dialog').getByRole('region');
+  await mobile.keyboard.press('Tab');
+  assert.equal(
+    await instructions.evaluate((el) => el === document.activeElement && el.scrollHeight > el.clientHeight),
+    true,
+    'short screens let the keyboard reach scrollable instructions',
+  );
+  await mobile.keyboard.press('Tab');
+  await start.tap();
+  await mobile.locator('canvas').waitFor();
+  await title(mobile, 'Superman Glide');
+  record('first visit in landscape at 844×390 permits touch entry and keyboard scrolling');
+
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  for (const [control, lesson] of [
+    ['Next drill', 'Lazy Flutter'],
+    ['Previous drill', 'Superman Glide'],
+  ]) {
+    const nav = button(mobile, control);
+    await nav.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await nav.tap();
+    await title(mobile, lesson);
+    await mobile.locator('#practice-title:focus').waitFor();
+    const lane = await mobile.locator('canvas').boundingBox();
+    assert.ok(lane.y >= 0 && lane.y + lane.height <= 844, 'new demonstration in view');
+  }
+  await button(mobile, 'Two-Beat Kick').tap();
+  await mobile.locator('.drill-groups').evaluate((el) => { el.scrollLeft = 0; });
+  await mobile.reload({ waitUntil: 'networkidle' });
+  await title(mobile, 'Two-Beat Kick');
+  assert.equal(
+    await mobile.locator('.drill-groups').evaluate((el) => {
+      const step = el.querySelector('[aria-current="step"]').getBoundingClientRect();
+      const rail = el.getBoundingClientRect();
+      return step.left >= rail.left - 1 && step.right <= rail.right + 1;
+    }),
+    true,
+    'resumed lesson is visible in the narrow curriculum',
+  );
+  await button(mobile, 'Stroke Count Efficiency').tap();
+  await button(mobile, 'Next entry').tap();
+  await mobile.getByText('1 stroke this length', { exact: true }).waitFor();
+  await button(mobile, 'Previous frame').tap();
+  assert.ok(await button(mobile, 'Play').isVisible());
+  record('mobile phase controls and live stroke count');
+  await mobile.close();
+  record('portrait touch navigation reveals the lesson, focuses its title and restores the active step');
+  await browser.close();
+  browser = await launchBrowser();
+
   const reduced = await browser.newPage({
     viewport: { width: 1366, height: 900 },
     reducedMotion: 'reduce',
@@ -335,6 +437,9 @@ try {
   await button(restricted, 'Next drill').click();
   await title(restricted, 'Lazy Flutter');
   await button(restricted, 'Mark mastered').click();
+  assert.match(await restricted.getByRole('alert').innerText(), /couldn’t save one drill/);
+  await button(restricted, 'Try saving again').click();
+  assert.equal(await restricted.getByRole('alert').isVisible(), true);
   assert.equal(
     await restricted
       .locator('[role="progressbar"]')

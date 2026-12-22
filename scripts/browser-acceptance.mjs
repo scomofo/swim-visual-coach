@@ -64,6 +64,124 @@ const launchBrowser = () =>
     ],
   });
 
+async function checkMobileNarration(page, url) {
+  // Only this page uses synthetic speech. End a section on demand instead
+  // of racing a real voice, whose duration varies across browsers.
+  await page.addInitScript(() => {
+    const voices = [{
+      name: 'Canadian English Extended Natural Voice '.repeat(4).trim(),
+      lang: 'en-CA',
+      voiceURI: 'test-en-CA',
+      default: true,
+    }];
+    class Utterance extends EventTarget {
+      constructor(text) {
+        super();
+        this.text = text;
+      }
+    }
+    const synth = Object.assign(new EventTarget(), {
+      spoken: [],
+      active: null,
+      getVoices: () => voices,
+      speak(utterance) {
+        if (this.active) throw new Error('Previous narration still playing');
+        this.spoken.push(utterance.text);
+        this.active = utterance;
+        queueMicrotask(() => {
+          if (this.active !== utterance) return;
+          const event = new Event('start');
+          utterance.dispatchEvent(event);
+          utterance.onstart?.(event);
+        });
+      },
+      cancel() {
+        this.active = null;
+      },
+      finish() {
+        const utterance = this.active;
+        if (!utterance) throw new Error('No active narration to finish');
+        this.active = null;
+        const event = new Event('end');
+        utterance.dispatchEvent(event);
+        utterance.onend?.(event);
+      },
+    });
+    Object.defineProperty(synth, 'speaking', { get: () => Boolean(synth.active) });
+    Object.defineProperties(window, {
+      speechSynthesis: { value: synth },
+      SpeechSynthesisUtterance: { value: Utterance },
+    });
+  });
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await button(page, 'Begin practice').tap();
+  const expected = [];
+  const spoken = () => page.evaluate(() => window.speechSynthesis.spoken);
+  const checkLine = async (action, text) => {
+    await page.waitForFunction(
+      (n) => window.speechSynthesis.spoken.length > n,
+      expected.length,
+      { timeout: 5000 },
+    );
+    const actual = await spoken();
+    expected.push(text);
+    assert.deepEqual(actual, expected, `one matching utterance for ${action}`);
+    await page.locator('.voice-row').getByText(text, { exact: true }).waitFor();
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= 390),
+      `narration overflows at 390px after ${action}`,
+    );
+  };
+  const tapAndCheck = async (action, text) => {
+    await button(page, action).tap();
+    await checkLine(action, text);
+  };
+  const first = DRILLS.superman.narration;
+  await tapAndCheck('Narrate', first);
+  const picker = page.getByRole('combobox', { name: 'Narration voice' });
+  await picker.waitFor();
+  assert.match(await picker.innerText(), /Canadian English Extended Natural Voice/);
+  await button(page, 'Pause narration').tap();
+  await page.waitForFunction(() => !window.speechSynthesis.speaking, null, { timeout: 5000 });
+  assert.deepEqual(await spoken(), expected, 'pausing cancels the current line without advancing');
+  await tapAndCheck('Resume narration', first);
+  await button(page, 'Next section').tap();
+  await page.waitForFunction(
+    (n) => window.speechSynthesis.spoken.length > n,
+    expected.length,
+    { timeout: 5000 },
+  );
+  const second = (await spoken()).at(-1);
+  assert.ok(second.trim() && second !== first, 'the next section has new coaching');
+  await checkLine('Next section', second);
+  await tapAndCheck('Previous section', first);
+  await page.evaluate(() => window.speechSynthesis.finish());
+  await checkLine('automatic advance', second);
+  await tapAndCheck('Previous section', first);
+  record('mobile speech pauses, restarts the current section and advances manually and on completion');
+
+  const eyesDown = DRILLS.superman.tags.find((tag) => tag.label === 'Eyes down');
+  for (const [action, text] of [
+    ['Eyes down', eyesDown.tip],
+    ['Common error', eyesDown.errorTip],
+    ['Efficient', eyesDown.tip],
+    ['Next drill', DRILLS.flutter.narration],
+    ['Replay narration', DRILLS.flutter.narration],
+  ]) {
+    await tapAndCheck(action, text);
+    if (action === 'Common error') await shot(page, 'mobile-narration');
+  }
+  assert.ok(await page.evaluate(() => window.speechSynthesis.speaking));
+  await button(page, 'Narrate').tap();
+  await pressed(page, 'Narrate', false);
+  await page.waitForFunction(() => !window.speechSynthesis.speaking, null, { timeout: 5000 });
+  await button(page, 'Next drill').tap();
+  await page.locator('#practice-title:focus').waitFor();
+  await title(page, DRILLS.chestPress.title);
+  assert.deepEqual(await spoken(), expected, 'changing lessons stays silent after narration stops');
+  record('mocked speech follows captions, cues, form, lesson, replay and mute on mobile');
+}
+
 try {
   browser = await launchBrowser();
   const url = `http://127.0.0.1:${server.httpServer.address().port}${server.config.base}`;
@@ -401,6 +519,17 @@ try {
   record('mobile phase controls and live stroke count');
   await mobile.close();
   record('portrait touch navigation reveals the lesson, focuses its title and restores the active step');
+  await browser.close();
+  browser = await launchBrowser();
+
+  const narrated = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  observe(narrated);
+  await checkMobileNarration(narrated, url);
+  await narrated.close();
   await browser.close();
   browser = await launchBrowser();
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ArrowUpRight, Check, Keyboard, Waves } from 'lucide-react';
 import { DRILLS, DRILL_ORDER } from '../../data/drills';
-import { cancelSpeech, speak } from '../../lib/narration';
+import { focalPointText } from '../../lib/coaching';
 import { cn } from '../../lib/utils';
 import { useCoach } from '../../store/coach';
 import { LaneView } from './LaneView';
@@ -10,18 +10,6 @@ import { PlaybackDock } from './PlaybackDock';
 import { DrillRail } from './DrillRail';
 import { DragMeter } from './DragMeter';
 import { LessonPanel } from './LessonPanel';
-
-function useNarration() {
-  const audio = useCoach((s) => s.audio);
-  const voice = useCoach((s) => s.voice);
-  const drill = useCoach((s) => s.drill);
-
-  useEffect(() => {
-    if (!audio) return;
-    speak(DRILLS[drill].narration, { voiceURI: voice });
-    return () => cancelSpeech();
-  }, [audio, voice, drill]);
-}
 
 function useHotkeys() {
   useEffect(() => {
@@ -118,7 +106,6 @@ export function CoachApp() {
   useEffect(() => {
     hydrate();
   }, [hydrate]);
-  useNarration();
   useHotkeys();
   useReducedMotionPause();
 
@@ -282,7 +269,7 @@ export function CoachApp() {
               </div>
             </section>
             <div role="status" className="cue-caption">
-              {activeCue && <><strong>{activeCue.label}</strong> {activeCue.tip}</>}
+              {activeCue && <><strong>{activeCue.label}</strong> {focalPointText(activeCue, mode)}</>}
             </div>
             <PlaybackDock />
             <div className="workspace-footer">

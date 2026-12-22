@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { NARRATION_RATE } from '../lib/narration';
 import { IDLE_DRAG } from '../lib/swim/drag';
 import { useCoach } from '../store/coach';
 
@@ -47,6 +48,8 @@ afterEach(() => {
     guides: true,
     audio: false,
     voice: null,
+    speechRate: NARRATION_RATE,
+    inspection: null,
     focus: false,
     highlight: null,
     activeCue: null,

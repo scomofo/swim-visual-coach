@@ -36,6 +36,25 @@ For an instructor review, record the commit, drill, camera and time for any
 movement that is hard to follow. Physical phones, Safari and spoken audio
 quality still need hands-on checks.
 
+## Checking narration on a device
+
+1. Open **Two-Beat Kick** and choose **Narrate**. Listen through the five
+   sections. Check the pronunciation, pauses, and agreement between the
+   displayed text and speech. The lesson should end without looping.
+2. Replay the lesson. During the explanation choose **Entry timing**, then
+   **Entry**. The two cues should name opposite hand and foot pairs. Use
+   **Continue lesson** to return to the interrupted section.
+3. Pause narration, change the speaking pace and resume. The current section
+   should start again while the animation keeps the original speed. Switch
+   forms during section four and check that the explanation continues.
+4. Switch to **Quick cue** and try **Next drill** twice in rapid succession.
+   Only the final voice should continue. Turn off **Narrate** and check for
+   silence after changing drills again.
+
+The automated mobile narration check uses a simulated speech engine. It
+verifies the requested words, captions, section changes and cancellation.
+Listen on the target device to assess the available voices and timing.
+
 ## Historical screenshot and validation from October 2026
 
 ![Original coaching workspace with the Superman Glide lesson](coaching-workspace.png)

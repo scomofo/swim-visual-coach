@@ -1,8 +1,10 @@
 import { ArrowLeft, ArrowRight, Check, Lightbulb, Waves } from 'lucide-react';
 import { DRILLS, DRILL_ORDER } from '../../data/drills';
+import { drillText } from '../../lib/coaching';
 import { useCoach } from '../../store/coach';
 export function LessonPanel() {
   const drillId = useCoach((s) => s.drill);
+  const mode = useCoach((s) => s.mode);
   const completed = useCoach((s) => s.completed);
   const markComplete = useCoach((s) => s.markComplete);
   const unsaved = useCoach((s) => s.unsavedDrills.length);
@@ -36,7 +38,7 @@ export function LessonPanel() {
       <blockquote className="coach-cue">{drill.coach}</blockquote>
       <div className="watch-card">
         <span className="eyebrow">Watch for this</span>
-        <p>{drill.narration}</p>
+        <p>{drillText(drill, mode)}</p>
       </div>
       <details className="lesson-notes">
         <summary>Read the full lesson</summary>

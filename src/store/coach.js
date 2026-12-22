@@ -3,7 +3,13 @@ import { DRILLS, DRILL_ORDER } from '../data/drills';
 import { getProfile } from '../lib/swim/profiles';
 import { FRAME_SECONDS, nextPhaseTime } from '../lib/swim/timeline';
 import { IDLE_DRAG } from '../lib/swim/drag';
-import { loadStoredVoice, storeVoice } from '../lib/narration';
+import {
+  NARRATION_RATE,
+  loadSpeechRate,
+  storeSpeechRate,
+  loadStoredVoice,
+  storeVoice,
+} from '../lib/narration';
 
 export const PROGRESS_KEY = 'swim-visual-coach-progress-v3';
 export const LEGACY_PROGRESS_KEY = 'swim-visual-coach-progress-v2';
@@ -54,8 +60,8 @@ function currentProfile({ drill, mode }) {
 // The canvas advances this ref without notifying every store subscriber on
 // every frame. A seek replaces it, so even repeated clicks before a paint
 // operate on the latest exact playhead rather than the throttled display.
-function seek(time) {
-  return { clock: { current: Math.max(0, time) } };
+function seek(time, inspection = null) {
+  return { clock: { current: Math.max(0, time) }, inspection };
 }
 
 export const useCoach = create((set, get) => ({
@@ -70,6 +76,7 @@ export const useCoach = create((set, get) => ({
   guides: true,
   audio: false,
   voice: null,
+  speechRate: NARRATION_RATE,
   focus: false,
   highlight: null,
   activeCue: null,
@@ -108,6 +115,7 @@ export const useCoach = create((set, get) => ({
       completed,
       showOnboarding,
       voice: loadStoredVoice(),
+      speechRate: loadSpeechRate(),
     });
   },
   setDrill: (id) => {
@@ -129,13 +137,13 @@ export const useCoach = create((set, get) => ({
     const state = get();
     if (state.drill === 'comparison' || state.mode === mode) return;
     const profile = getProfile(state.drill, mode);
-    const target = state.activeCue?.phase;
-    set({ mode, ...seek(target && !state.playing ? nextPhaseTime(profile, 0, target) : 0) });
+    const target = state.playing ? null : state.inspection;
+    set({ mode, ...seek(target ? nextPhaseTime(profile, 0, target) : 0, target) });
   },
-  setPlaying: (playing) => set({ playing }),
+  setPlaying: (playing) => set({ playing, inspection: null }),
   setReducedMotion: (reducedMotion) =>
     set({ reducedMotion, ...(reducedMotion ? { playing: false } : {}) }),
-  togglePlaying: () => set({ playing: !get().playing }),
+  togglePlaying: () => get().setPlaying(!get().playing),
   restartPlayback: () => set(seek(0)),
   stepFrame: (direction) =>
     set((state) => ({
@@ -144,7 +152,7 @@ export const useCoach = create((set, get) => ({
     })),
   jumpToPhase: (phase) =>
     set((state) => ({
-      ...seek(nextPhaseTime(currentProfile(state), state.clock.current, phase)),
+      ...seek(nextPhaseTime(currentProfile(state), state.clock.current, phase), phase),
       playing: false,
     })),
   setSpeed: (speed) => set({ speed }),
@@ -152,6 +160,10 @@ export const useCoach = create((set, get) => ({
   setGhost: (ghost) => set({ ghost }),
   setGuides: (guides) => set({ guides }),
   setAudio: (audio) => set({ audio }),
+  setSpeechRate: (speechRate) => {
+    set({ speechRate });
+    storeSpeechRate(speechRate);
+  },
   setVoice: (voice) => {
     const next = voice || null;
     set({ voice: next });
@@ -160,12 +172,12 @@ export const useCoach = create((set, get) => ({
   setFocus: (focus) => set({ focus }),
   selectCue: (tag) =>
     set((state) => {
-      if (state.activeCue === tag) return { activeCue: null, highlight: null };
+      if (state.activeCue === tag) return { activeCue: null, highlight: null, inspection: null };
       const selected = { activeCue: tag, highlight: tag.cue, camera: tag.view ?? state.camera };
-      if (!tag.phase) return selected;
+      if (!tag.phase) return { ...selected, inspection: null };
       return {
         ...selected,
-        ...seek(nextPhaseTime(currentProfile(state), state.clock.current, tag.phase)),
+        ...seek(nextPhaseTime(currentProfile(state), state.clock.current, tag.phase), tag.phase),
         playing: false,
       };
     }),

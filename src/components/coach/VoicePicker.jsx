@@ -18,13 +18,12 @@ export function VoicePicker() {
   const known = voice && voices.some((v) => v.voiceURI === voice);
 
   return (
-    <label className="inline-flex h-11 max-w-full shrink-0 items-center gap-2 rounded-md bg-surface-2 px-3 text-sm text-fg">
+    <label className="speech-option speech-voice">
       <span className="text-muted">Voice</span>
       <select
         aria-label="Narration voice"
         value={known ? voice : ''}
         onChange={(event) => setVoice(event.target.value || null)}
-        className="max-w-[14rem] truncate bg-transparent text-sm font-medium text-fg outline-none"
       >
         <option value="">{auto ? `Auto · ${auto.name}` : 'Auto'}</option>
         {voices.map((v) => (

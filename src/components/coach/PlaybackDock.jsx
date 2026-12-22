@@ -14,7 +14,7 @@ import { getProfile } from '../../lib/swim/profiles';
 import { phaseTargets } from '../../lib/swim/timeline';
 import { cn } from '../../lib/utils';
 import { useCoach } from '../../store/coach';
-import { VoicePicker } from './VoicePicker';
+import { NarrationPanel } from './NarrationPanel';
 const SPEEDS = [0.25, 0.5, 1, 1.5];
 const CAMERAS = [
   { id: 'side', label: 'Side' },
@@ -38,6 +38,8 @@ function Chip({ active, onClick, children, disabled = false, title }) {
   );
 }
 function MotionControls({ drill, mode }) {
+  const audio = useCoach((s) => s.audio);
+  const setAudio = useCoach((s) => s.setAudio);
   const phase = useCoach((s) => s.hudPhase);
   const spl = useCoach((s) => s.hudSpl);
   const time = useCoach((s) => s.hudTime);
@@ -78,6 +80,15 @@ function MotionControls({ drill, mode }) {
           </span>
         )}
       </div>
+      <button
+        type="button"
+        className={cn('control-chip narrate-toggle', audio && 'is-active')}
+        aria-pressed={audio}
+        onClick={() => setAudio(!audio)}
+      >
+        <AudioLines className="size-4" aria-hidden="true" />
+        Narrate
+      </button>
       {targets.length > 0 && (
         <div className="jump-controls" role="group" aria-label="Jump to a stroke phase">
           <span className="control-label">Jump to</span>
@@ -105,7 +116,6 @@ export function PlaybackDock() {
   const mode = useCoach((s) => s.mode);
   const ghost = useCoach((s) => s.ghost);
   const guides = useCoach((s) => s.guides);
-  const audio = useCoach((s) => s.audio);
   const focus = useCoach((s) => s.focus);
   const drill = useCoach((s) => s.drill);
   const setPlaying = useCoach((s) => s.setPlaying);
@@ -115,12 +125,12 @@ export function PlaybackDock() {
   const setMode = useCoach((s) => s.setMode);
   const setGhost = useCoach((s) => s.setGhost);
   const setGuides = useCoach((s) => s.setGuides);
-  const setAudio = useCoach((s) => s.setAudio);
   const setFocus = useCoach((s) => s.setFocus);
   const compare = drill === 'comparison';
   return (
     <section className="playback-dock" aria-label="Playback and view controls">
       <MotionControls drill={drill} mode={mode} />
+      <NarrationPanel />
       <div className="dock-primary">
         <div className="playback-group">
           <button
@@ -204,10 +214,6 @@ export function PlaybackDock() {
             <Eye className="size-3.5" aria-hidden="true" />
             Guides
           </Chip>
-          <Chip active={audio} onClick={() => setAudio(!audio)}>
-            <AudioLines className="size-3.5" aria-hidden="true" />
-            Narrate
-          </Chip>
           <Chip active={focus} onClick={() => setFocus(!focus)}>
             {focus ? (
               <Minimize2 className="size-3.5" aria-hidden="true" />
@@ -218,11 +224,6 @@ export function PlaybackDock() {
           </Chip>
         </div>
       </div>
-      {audio && (
-        <div className="voice-row">
-          <VoicePicker />
-        </div>
-      )}
     </section>
   );
 }

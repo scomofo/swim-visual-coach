@@ -19,6 +19,25 @@ swimmer's position at the moment a hand enters the water.
   paired view, the count follows the efficient swimmer. It describes the
   animation and does not measure your own stroke count.
 
+## Listen to a lesson
+
+Choose **Narrate** beside the frame controls. The first time you turn it on,
+**Full lesson** plays five short sections. The coach points out the movement,
+explains how it works and why it matters, compares the two forms, and ends
+with something to watch on the next pass.
+
+- **Back** and **Next** move between sections. **Replay** repeats the current
+  one. **Resume** restarts the section you paused.
+- Pausing the swimmer leaves the explanation running so you can study a frame.
+  Select a focal point or jump to a stroke phase to hear a short observation.
+  Choose **Continue lesson** to return to the section you left.
+- Choose **Quick cue** when you only want a reminder. Voice and speaking pace
+  are saved when browser storage is available. Playback speed controls the
+  swimmer separately.
+- The browser supplies the voices. If audio is unavailable, use the same
+  controls to read each section. Changing drills starts the new lesson.
+  Finishing the audio leaves mastery up to you.
+
 ## Stack
 
 - React
@@ -68,7 +87,7 @@ for the checked flows and a preview of the design.
 - Breathing and rhythm coaching
 - Playback, restart, camera, and guide controls, with selectable focal points
 - Keyboard shortcuts, accessible onboarding, and reduced-motion support
-- Spoken drill narration with a saved voice preference where supported
+- Five-part spoken lessons, short cues, captions and independent speech pace
 - Self-hosted fonts and responsive desktop, laptop, and phone layouts
 - Lesson notes and navigation remain available if 3D rendering fails
 - A warning when progress can only be kept in memory

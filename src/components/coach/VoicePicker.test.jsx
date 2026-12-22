@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VOICE_KEY } from '../../lib/narration';
+import { DRILLS } from '../../data/drills';
+import App from '../../App';
 import { useCoach } from '../../store/coach';
 import { VoicePicker } from './VoicePicker';
 
@@ -39,8 +41,12 @@ describe('VoicePicker', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('lists voices, previews the choice, and persists it', () => {
-    render(<VoicePicker />);
+  it('speaks once per voice change in the full app and persists the choice', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Begin practice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Narrate' }));
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    synth.speak.mockClear();
     const select = screen.getByRole('combobox', { name: 'Narration voice' });
     expect(select).toHaveValue('');
     expect(screen.getByRole('option', { name: /Auto · Alex/ })).toBeInTheDocument();
@@ -52,6 +58,11 @@ describe('VoicePicker', () => {
     expect(select).toHaveValue('zoe');
     expect(synth.speak).toHaveBeenCalledTimes(1);
     expect(synth.speak.mock.calls[0][0].voice.voiceURI).toBe('zoe');
+    expect(synth.speak.mock.calls[0][0].text).toBe(DRILLS.superman.narration);
+    fireEvent.change(select, { target: { value: '' } });
+    expect(synth.speak).toHaveBeenCalledTimes(2);
+    expect(synth.speak.mock.calls[1][0].voice.voiceURI).toBe('alex');
+    expect(localStorage.getItem(VOICE_KEY)).toBeNull();
   });
 
   it('restores the stored voice on hydrate', () => {

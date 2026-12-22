@@ -41,7 +41,8 @@ describe('pose', () => {
       expect(Math.abs(breath.headRoll)).toBeGreaterThan(0.4);
       expect(breath.headRoll * breath.bodyRoll).toBeGreaterThan(0);
       expect(breath.rightArm).toEqual(before.rightArm);
-      expect(after.headRoll).toBeCloseTo(0);
+      // The neck counters the torso's roll to return to the face-down pose.
+      expect(after.headRoll).toBeCloseTo(before.headRoll);
       expect(after.breathing).toBe(false);
     }
   });

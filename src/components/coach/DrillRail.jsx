@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { DRILLS, DRILL_ORDER } from '../../data/drills';
 import { cn } from '../../lib/utils';
@@ -8,6 +9,29 @@ export function DrillRail() {
   const setDrill = useCoach((s) => s.setDrill);
   const completed = useCoach((s) => s.completed);
   const doneCount = DRILL_ORDER.filter((id) => completed[id]).length;
+  const groups = useRef(null);
+  const activeStep = useRef(null);
+
+  useLayoutEffect(() => {
+    const rail = groups.current;
+    const step = activeStep.current;
+    if (!rail || !step) return;
+    // Scroll only the horizontal rail. Moving the whole page here would
+    // pull the swimmer out of view during practice.
+    const revealStep = () => {
+      if (rail.scrollWidth <= rail.clientWidth) return;
+      const bounds = rail.getBoundingClientRect();
+      const rect = step.getBoundingClientRect();
+      if (rect.left < bounds.left) rail.scrollLeft += rect.left - bounds.left;
+      else if (rect.right > bounds.right) rail.scrollLeft += rect.right - bounds.right;
+    };
+    revealStep();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(revealStep);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [drill]);
+
   return (
     <nav className="drill-rail" aria-label="Curriculum">
       <div className="rail-heading">
@@ -29,7 +53,7 @@ export function DrillRail() {
           />
         </div>
       </div>
-      <div className="drill-groups">
+      <div className="drill-groups" ref={groups}>
         {PHASES.map((phase) => (
           <div className="drill-group" key={phase}>
             <p className="phase-label">{phase}</p>
@@ -41,6 +65,7 @@ export function DrillRail() {
                   <button
                     type="button"
                     key={id}
+                    ref={active ? activeStep : null}
                     onClick={() => setDrill(id)}
                     aria-current={active ? 'step' : undefined}
                     className={cn('drill-link', active && 'is-active')}

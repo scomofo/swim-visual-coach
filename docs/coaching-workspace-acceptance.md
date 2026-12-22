@@ -5,9 +5,40 @@ together on desktop. Playback controls are grouped beneath the stage, and full
 lesson instruction remains available in expandable notes. The narrow layout
 stacks these areas and lets the curriculum scroll within its own rail.
 
-![Coaching workspace with the Superman Glide lesson](coaching-workspace.png)
+## Checking the demonstrations
 
-## Validation
+1. In **Two-Beat Kick**, use Side and Overhead at 1× and 0.25×. Count
+   the downbeats for two left/right pairs before selecting a focal point.
+   Expect one opposite-leg downbeat per entry, with quiet legs during the
+   glide. Select **Entry timing** and step either way to inspect the pairing.
+   **Common error** should still show extra kicks.
+2. In **Head Roll Breathing**, select **One goggle** and jump to **Breath**
+   again. Check that the upper lens and mouth clear the water and the other
+   lens stays submerged on both sides. Check that **Sweet Spot** holds still.
+3. Use **Under** in the first three drills to watch the feet at the surface.
+   Check for a small kick in **Lazy Flutter** and no kick in **Chest Press**.
+4. In **Stroke Count Efficiency**, count along from restart through a lane
+   reset, then step backwards over an entry. The count follows the animation.
+   Switch to **Head-on** with guides enabled to compare the widths of the
+   two forms.
+5. On a phone, start with a fresh session in landscape, scroll the welcome
+   dialog and tap **Begin practice**. In portrait, advance a lesson and check
+   that the title and swimmer come back into view. Reload and check the
+   selected item in the learning path.
+
+Tests cover stroke timing, world-space positions, camera sightlines and
+navigation. Chromium checks also exercise a denied save, a failed 3D download,
+unavailable WebGL and a lost graphics context. The commands under **Reproduce**
+run the current suite. The browser script records its main checks in
+`verdict.json` and reports three separate graphics recovery checks in the log.
+
+For an instructor review, record the commit, drill, camera and time for any
+movement that is hard to follow. Physical phones, Safari and spoken audio
+quality still need hands-on checks.
+
+## Historical screenshot and validation from October 2026
+
+![Original coaching workspace with the Superman Glide lesson](coaching-workspace.png)
 
 Recorded on October 8, 2026, using Node.js 24.19.0 on Linux and Chromium
 153.0.8010.0 with software WebGL. The browser suite exercised the production

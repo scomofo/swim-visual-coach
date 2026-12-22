@@ -40,7 +40,7 @@ function evaluateDrag(profile, pose, otherTotal = null) {
   const pitchUp = clamp01((pose.bodyPitch + 0.1) / 0.36);
   const splash = clamp01(profile.splash);
   const wobble = clamp01(profile.wobble / 0.09);
-  const thrash = clamp01(profile.kickAmp * profile.kickHz / 0.95);
+  const thrash = clamp01(profile.kickAmp * pose.kickHz / 0.95);
   const knee = clamp01(profile.kickKnee / 0.85);
   const form = clamp01(
     0.07 + 0.3 * lift + 0.34 * hips + 0.16 * flat + 0.12 * kick + 0.2 * wide + 0.1 * pitchUp

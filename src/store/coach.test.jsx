@@ -99,12 +99,44 @@ describe('saved mastery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Begin practice' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mark mastered' }));
     expect(screen.getByText('1 / 14 mastered')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('couldn’t save one drill');
+    expect(screen.queryByText('Drill mastered')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next drill' }));
     expect(
       screen.getByRole('heading', { name: 'Lazy Flutter' }),
     ).toBeInTheDocument();
     getItem.mockRestore();
     setItem.mockRestore();
+  });
+
+  it('keeps pending mastery visible and retries only failed saves', () => {
+    localStorage.setItem(ONBOARD_KEY, '1');
+    render(<App />);
+    const write = Storage.prototype.setItem;
+    const blocked = new Set(['superman', 'flutter']);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (blocked.has(key.split(':')[1])) {
+        throw new DOMException('Storage full', 'QuotaExceededError');
+      }
+      return write.call(this, key, value);
+    });
+    const master = () => fireEvent.click(screen.getByRole('button', { name: 'Mark mastered' }));
+    const retry = () => fireEvent.click(screen.getByRole('button', { name: 'Try saving again' }));
+    master();
+    fireEvent.click(screen.getByRole('button', { name: 'Next drill' }));
+    master();
+    expect(screen.getByRole('alert')).toHaveTextContent('couldn’t save 2 drills');
+    expect(screen.getByText('2 / 14 mastered')).toBeInTheDocument();
+    blocked.delete('superman');
+    retry();
+    expect(screen.getByRole('alert')).toHaveTextContent('couldn’t save one drill');
+    expect(localStorage.getItem(`${PROGRESS_KEY}:superman`)).toBe('1');
+    expect(localStorage.getItem(`${PROGRESS_KEY}:flutter`)).toBeNull();
+    blocked.clear();
+    retry();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(localStorage.getItem(`${PROGRESS_KEY}:flutter`)).toBe('1');
+    expect(screen.getByText('2 / 14 mastered')).toBeInTheDocument();
   });
 
   it('keeps migrated mastery usable when saving fails', () => {

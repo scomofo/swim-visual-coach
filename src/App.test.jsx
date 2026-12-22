@@ -205,3 +205,35 @@ describe('App curriculum and layout', () => {
     editor.remove();
   });
 });
+
+describe('lesson inspection', () => {
+  it('keeps exactly one focal point and clears its instruction on lesson change', async () => {
+    render(<App />);
+    await beginPractice();
+    const button = (name) => screen.getByRole('button', { name });
+    const click = (name) => fireEvent.click(button(name));
+    click('Heavy head');
+    expect(button('Heavy head')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Eyes down')).toHaveAttribute('aria-pressed', 'false');
+    click('Eyes down');
+    expect(button('Heavy head')).toHaveAttribute('aria-pressed', 'false');
+    expect(button('Eyes down')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Look at the pool floor/)).toBeVisible();
+    click('Next drill');
+    expect(screen.queryByText(/Look at the pool floor/)).toBeNull();
+    expect(useCoach.getState().highlight).toBeNull();
+  });
+
+  it('steps with punctuation keys and respects focused controls', async () => {
+    render(<App />);
+    await beginPractice();
+    const time = () => useCoach.getState().clock.current;
+    fireEvent.keyDown(document.body, { key: '.' });
+    expect(useCoach.getState().playing).toBe(false);
+    expect(time()).toBeCloseTo(1 / 30);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Play' }), { key: ',' });
+    expect(time()).toBeCloseTo(1 / 30);
+    fireEvent.keyDown(document.body, { key: ',' });
+    expect(time()).toBe(0);
+  });
+});

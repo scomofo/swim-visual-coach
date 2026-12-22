@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useMemo, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useCoach } from '../../store/coach';
 import { evaluateDrag } from '../../lib/swim/drag';
 import { evaluatePose } from '../../lib/swim/pose';
+import { movementLabel, strokesThisLength } from '../../lib/swim/timeline';
 import { getProfile } from '../../lib/swim/profiles';
 import { usePlaybackFrame } from '../../hooks/usePlaybackFrame';
 import { Swimmer } from './Swimmer';
@@ -20,12 +21,13 @@ export function PoolScene() {
   const guides = useCoach((s) => s.guides);
   const highlight = useCoach((s) => s.highlight);
   const setHud = useCoach((s) => s.setHud);
-  const playbackRevision = useCoach((s) => s.playbackRevision);
-
-  const clock = useRef(0);
+  const clockRef = useCoach((s) => s.clock);
+  const playing = useCoach((s) => s.playing);
   const hudTick = useRef(0);
+  const lastClock = useRef(null);
   const target = useRef(new THREE.Vector3(6.2, 0.12, 0));
   const compare = drill === 'comparison';
+  const closeUp = camera === 'front' && highlight === 'head' && !compare && !ghost;
 
   const mainProfile = useMemo(
     () => getProfile(drill, compare ? 'correct' : mode),
@@ -43,84 +45,103 @@ export function PoolScene() {
     [drill, mainProfile],
   );
 
-  useEffect(() => {
-    clock.current = 0;
-    hudTick.current = 7;
-  }, [drill, mode, playbackRevision]);
+  usePlaybackFrame(
+    (_, dt) => {
+      clockRef.current += dt;
+    },
+    { priority: -2 },
+  );
 
-  usePlaybackFrame((_, dt) => {
-    clock.current += dt;
-  }, { priority: -2 });
-
-  const publishHud = (phase, spl, pose) => {
-    hudTick.current += 1;
-    if (hudTick.current % 8 !== 0) return;
+  const publishHud = (pose) => {
+    const phase = movementLabel(mainProfile, pose);
+    const spl = strokesThisLength(mainProfile, clockRef.current);
+    const hud = useCoach.getState();
+    // Publish entries and seeks immediately, throttle time and drag between them.
+    if (lastClock.current === clockRef && hud.hudPhase === phase && hud.hudSpl === spl) {
+      if (hud.hudTime === clockRef.current) return;
+      if (playing && ++hudTick.current % 8 !== 0) return;
+    }
+    lastClock.current = clockRef;
     const other = compare
-      ? evaluateDrag(errorProfile, evaluatePose(errorProfile, clock.current, 0.72)).total
+      ? evaluateDrag(errorProfile, evaluatePose(errorProfile, clockRef.current, 0.72)).total
       : null;
     const drag = evaluateDrag(mainProfile, pose, other);
-    setHud(phase, spl, drag);
+    setHud(phase, spl, drag, clockRef.current);
   };
 
   return (
     <>
       <Lights />
-      <PoolEnv />
-      <Water />
+      <Water clock={clockRef} />
       <CameraRig
         view={camera}
+        closeUp={closeUp}
         target={target}
         paired={compare || ghost}
         laneCenter={compare ? 0 : -0.31}
       />
 
+      <PoolEnv view={camera} />
       {compare ? (
         <>
           <Swimmer
             profile={mainProfile}
-            clock={clock}
+            clock={clockRef}
             zLane={-0.72}
             highlight={highlight}
             target={target}
             onHud={publishHud}
           />
-          <Swimmer profile={errorProfile} clock={clock} zLane={0.72} errorTint />
-          <Splash clock={clock} profile={errorProfile} zLane={0.72} />
-          <Splash clock={clock} profile={mainProfile} zLane={-0.72} />
-          <Wake clock={clock} profile={mainProfile} zLane={-0.72} />
-          <Wake clock={clock} profile={errorProfile} zLane={0.72} />
-          <FrontalArea clock={clock} profile={mainProfile} zLane={-0.72} visible={guides} />
-          <FrontalArea clock={clock} profile={errorProfile} zLane={0.72} visible={guides} />
+          <Swimmer profile={errorProfile} clock={clockRef} zLane={0.72} errorTint />
+          <Splash clock={clockRef} profile={errorProfile} zLane={0.72} />
+          <Splash clock={clockRef} profile={mainProfile} zLane={-0.72} />
+          <Wake clock={clockRef} profile={mainProfile} zLane={-0.72} />
+          <Wake clock={clockRef} profile={errorProfile} zLane={0.72} />
+          <FrontalArea
+            clock={clockRef}
+            profile={mainProfile}
+            zLane={-0.72}
+            visible={guides && camera === 'front'}
+          />
+          <FrontalArea
+            clock={clockRef}
+            profile={errorProfile}
+            zLane={0.72}
+            visible={guides && camera === 'front'}
+          />
         </>
       ) : (
         <>
-          {ghost ? (
-            <Swimmer profile={ghostProfile} clock={clock} ghost zLane={-0.62} />
-          ) : null}
+          {ghost ? <Swimmer profile={ghostProfile} clock={clockRef} ghost zLane={-0.62} /> : null}
           <Swimmer
             profile={mainProfile}
-            clock={clock}
+            clock={clockRef}
             highlight={highlight}
             errorTint={mode === 'error'}
             target={target}
             onHud={publishHud}
           />
-          <Splash clock={clock} profile={mainProfile} />
-          <Wake clock={clock} profile={mainProfile} />
-          <FrontalArea clock={clock} profile={mainProfile} visible={guides} />
+          <Splash clock={clockRef} profile={mainProfile} />
+          <Wake clock={clockRef} profile={mainProfile} />
+          <FrontalArea
+            clock={clockRef}
+            profile={mainProfile}
+            visible={guides && camera === 'front' && !closeUp}
+          />
         </>
       )}
 
-      <Bubbles clock={clock} profile={mainProfile} target={target} />
-      <GuideLine target={target} visible={guides} />
+      <Bubbles clock={clockRef} profile={mainProfile} target={target} />
+      <GuideLine target={target} visible={guides && !closeUp} />
     </>
   );
 }
 
-export function PoolCanvas() {
+export function PoolCanvas({ canvasRef }) {
   return (
     <Canvas
-      className="h-full w-full touch-none"
+      ref={canvasRef}
+      className="h-full w-full touch-pan-y"
       dpr={[1, 1.75]}
       gl={{
         antialias: true,

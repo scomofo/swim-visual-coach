@@ -5,11 +5,24 @@ export function LessonPanel() {
   const drillId = useCoach((s) => s.drill);
   const completed = useCoach((s) => s.completed);
   const markComplete = useCoach((s) => s.markComplete);
+  const unsaved = useCoach((s) => s.unsavedDrills.length);
+  const retryProgressSave = useCoach((s) => s.retryProgressSave);
   const setDrill = useCoach((s) => s.setDrill);
   const drill = DRILLS[drillId];
   const idx = DRILL_ORDER.indexOf(drillId);
   const done = Boolean(completed[drillId]);
   const last = idx === DRILL_ORDER.length - 1;
+  const navigate = (id) => {
+    const title = document.getElementById('practice-title');
+    setDrill(id);
+    // The lesson panel remounts. Move focus once the new title is in the DOM.
+    requestAnimationFrame(() => {
+      if (!title?.isConnected || useCoach.getState().drill !== id) return;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView?.({ block: 'nearest' });
+    });
+  };
+
   return (
     <aside className="lesson-panel" aria-label="Lesson guidance">
       <div className="panel-heading">
@@ -45,12 +58,27 @@ export function LessonPanel() {
         <Check className="size-4" aria-hidden="true" />
         {done ? 'Mastered' : 'Mark mastered'}
       </button>
+      {unsaved > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-200/30 bg-amber-200/5 p-3 text-xs leading-5 text-amber-100">
+          <p role="alert">
+            This browser couldn’t save {unsaved === 1 ? 'one drill' : `${unsaved} drills`}.
+            Refreshing or closing this tab will lose that progress.
+          </p>
+          <button
+            type="button"
+            className="mt-1 min-h-9 font-medium underline underline-offset-4"
+            onClick={retryProgressSave}
+          >
+            Try saving again
+          </button>
+        </div>
+      )}
       <div className="lesson-navigation">
         <button
           type="button"
           aria-label="Previous drill"
           disabled={idx === 0}
-          onClick={() => setDrill(DRILL_ORDER[idx - 1])}
+          onClick={() => navigate(DRILL_ORDER[idx - 1])}
           className="previous-button"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -58,7 +86,7 @@ export function LessonPanel() {
         <button
           type="button"
           disabled={last}
-          onClick={() => setDrill(DRILL_ORDER[idx + 1])}
+          onClick={() => navigate(DRILL_ORDER[idx + 1])}
           className="next-button"
         >
           Next drill

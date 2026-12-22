@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { DRILLS, DRILL_ORDER } from '../data/drills';
+import { getProfile } from '../lib/swim/profiles';
+import { FRAME_SECONDS, nextPhaseTime } from '../lib/swim/timeline';
 import { IDLE_DRAG } from '../lib/swim/drag';
 import { loadStoredVoice, storeVoice } from '../lib/narration';
 
@@ -33,11 +35,34 @@ function readCompletedDrills() {
   return completed;
 }
 
+function saveMastery(ids) {
+  const unsaved = [];
+  for (const id of ids) {
+    try {
+      localStorage.setItem(`${PROGRESS_KEY}:${id}`, '1');
+    } catch {
+      unsaved.push(id);
+    }
+  }
+  return unsaved;
+}
+
+function currentProfile({ drill, mode }) {
+  return getProfile(drill, drill === 'comparison' ? 'correct' : mode);
+}
+
+// The canvas advances this ref without notifying every store subscriber on
+// every frame. A seek replaces it, so even repeated clicks before a paint
+// operate on the latest exact playhead rather than the throttled display.
+function seek(time) {
+  return { clock: { current: Math.max(0, time) } };
+}
+
 export const useCoach = create((set, get) => ({
   drill: 'superman',
   mode: 'correct',
   playing: true,
-  playbackRevision: 0,
+  ...seek(0),
   reducedMotion: false,
   speed: 1,
   camera: 'quarter',
@@ -47,11 +72,14 @@ export const useCoach = create((set, get) => ({
   voice: null,
   focus: false,
   highlight: null,
+  activeCue: null,
   completed: {},
+  unsavedDrills: [],
   showOnboarding: false,
   celebration: false,
   hudPhase: 'Streamline',
-  hudSpl: 0,
+  hudSpl: null,
+  hudTime: 0,
   hudDrag: IDLE_DRAG,
   hydrated: false,
   hydrate: () => {
@@ -86,19 +114,39 @@ export const useCoach = create((set, get) => ({
     if (!DRILL_ORDER.includes(id)) return;
     set({
       drill: id,
+      ...seek(0),
       highlight: null,
+      activeCue: null,
       camera: id === 'comparison' ? 'quarter' : get().camera,
     });
-    try { localStorage.setItem(SESSION_KEY, id); } catch {
+    try {
+      localStorage.setItem(SESSION_KEY, id);
+    } catch {
       // Practice remains available when the browser cannot save a session.
     }
   },
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => {
+    const state = get();
+    if (state.drill === 'comparison' || state.mode === mode) return;
+    const profile = getProfile(state.drill, mode);
+    const target = state.activeCue?.phase;
+    set({ mode, ...seek(target && !state.playing ? nextPhaseTime(profile, 0, target) : 0) });
+  },
   setPlaying: (playing) => set({ playing }),
   setReducedMotion: (reducedMotion) =>
     set({ reducedMotion, ...(reducedMotion ? { playing: false } : {}) }),
   togglePlaying: () => set({ playing: !get().playing }),
-  restartPlayback: () => set({ playbackRevision: get().playbackRevision + 1 }),
+  restartPlayback: () => set(seek(0)),
+  stepFrame: (direction) =>
+    set((state) => ({
+      ...seek(state.clock.current + Math.sign(direction) * FRAME_SECONDS),
+      playing: false,
+    })),
+  jumpToPhase: (phase) =>
+    set((state) => ({
+      ...seek(nextPhaseTime(currentProfile(state), state.clock.current, phase)),
+      playing: false,
+    })),
   setSpeed: (speed) => set({ speed }),
   setCamera: (camera) => set({ camera }),
   setGhost: (ghost) => set({ ghost }),
@@ -110,19 +158,27 @@ export const useCoach = create((set, get) => ({
     storeVoice(next);
   },
   setFocus: (focus) => set({ focus }),
-  setHighlight: (cue) => set({ highlight: cue }),
+  selectCue: (tag) =>
+    set((state) => {
+      if (state.activeCue === tag) return { activeCue: null, highlight: null };
+      const selected = { activeCue: tag, highlight: tag.cue, camera: tag.view ?? state.camera };
+      if (!tag.phase) return selected;
+      return {
+        ...selected,
+        ...seek(nextPhaseTime(currentProfile(state), state.clock.current, tag.phase)),
+        playing: false,
+      };
+    }),
   markComplete: (id) => {
     const key = id ?? get().drill;
     if (!DRILL_ORDER.includes(key)) return;
     const already = Boolean(get().completed[key]);
     const completed = { ...readCompletedDrills(), ...get().completed, [key]: true };
-    set({ completed, celebration: !already });
-    try {
-      localStorage.setItem(`${PROGRESS_KEY}:${key}`, '1');
-    } catch {
-      /* ignore quota */
-    }
-    if (!already) {
+    // Retry earlier failures as well, without replacing another tab's progress.
+    const unsavedDrills = saveMastery(new Set([...get().unsavedDrills, key]));
+    const celebration = !already && !unsavedDrills.includes(key);
+    set({ completed, unsavedDrills, celebration });
+    if (celebration) {
       window.setTimeout(() => {
         if (useCoach.getState().celebration) {
           useCoach.setState({ celebration: false });
@@ -130,6 +186,7 @@ export const useCoach = create((set, get) => ({
       }, 2200);
     }
   },
+  retryProgressSave: () => set({ unsavedDrills: saveMastery(get().unsavedDrills) }),
   closeOnboarding: () => {
     set({ showOnboarding: false });
     try {
@@ -138,7 +195,7 @@ export const useCoach = create((set, get) => ({
       /* ignore quota */
     }
   },
-  setHud: (hudPhase, hudSpl, hudDrag) => set({ hudPhase, hudSpl, hudDrag }),
+  setHud: (hudPhase, hudSpl, hudDrag, hudTime) => set({ hudPhase, hudSpl, hudDrag, hudTime }),
 }));
 
 export function currentDrill() {

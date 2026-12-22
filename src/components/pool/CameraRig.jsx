@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { LANE_LENGTH } from "../../lib/swim/pose";
 import { useCoach } from "../../store/coach";
 function writeViewOffset(view, t, desired, look) {
   switch (view) {
@@ -32,6 +31,7 @@ function CameraRig({
   view,
   target,
   paired = false,
+  closeUp = false,
   laneCenter = 0
 }) {
   const { camera } = useThree();
@@ -46,21 +46,28 @@ function CameraRig({
   useFrame((_, dt) => {
     const d = Math.min(dt, 0.1);
     const t = target.current;
-    writeViewOffset(view, t, desired.current, look.current);
-    {
+    if (closeUp) {
+      // At water level the lenses are legible on either side of a breath.
+      look.current.set(t.x + 0.54, 0, t.z);
+      desired.current.set(t.x + 1.78, 0.075, t.z);
+    } else {
+      writeViewOffset(view, t, desired.current, look.current);
       // Frame the entire single or paired swimmer while preserving view direction.
       const halfFov = Math.atan(
         Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.min(1, camera.aspect),
       );
       desired.current.sub(look.current).normalize();
       look.current.set(t.x - 0.25, 0, paired ? laneCenter : t.z);
-      desired.current.multiplyScalar((paired ? 1.9 : 1.55) / Math.sin(halfFov)).add(look.current);
+      // The paired head-on view must also clear the extended fingertips.
+      const radius = paired ? (view === "front" ? 2.18 : 1.9) : 1.55;
+      desired.current.multiplyScalar(radius / Math.sin(halfFov)).add(look.current);
     }
-    const wrapped = lastX.current !== null && Math.abs(t.x - lastX.current) > LANE_LENGTH / 2;
+    // Snap on lane resets and phase jumps so the paused swimmer stays in frame.
+    const jumped = lastX.current !== null && Math.abs(t.x - lastX.current) > 0.4;
     lastX.current = t.x;
     const pairingChanged = lastPaired.current !== paired;
     lastPaired.current = paired;
-    if (!inited.current || reducedMotion || wrapped || pairingChanged) {
+    if (!inited.current || reducedMotion || jumped || pairingChanged) {
       camera.position.copy(desired.current);
       currentLook.current.copy(look.current);
       camera.lookAt(currentLook.current);

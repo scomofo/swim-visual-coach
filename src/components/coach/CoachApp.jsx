@@ -47,6 +47,9 @@ function useHotkeys() {
       if (e.code === 'Space') {
         e.preventDefault();
         s.togglePlaying();
+      } else if (e.key === ',' || e.key === '.') {
+        e.preventDefault();
+        s.stepFrame(e.key === ',' ? -1 : 1);
       } else if (e.key === '1') s.setCamera('side');
       else if (e.key === '2') s.setCamera('quarter');
       else if (e.key === '3') s.setCamera('overhead');
@@ -92,8 +95,8 @@ export function CoachApp() {
   const hydrate = useCoach((s) => s.hydrate);
   const drillId = useCoach((s) => s.drill);
   const drill = DRILLS[drillId];
-  const highlight = useCoach((s) => s.highlight);
-  const setHighlight = useCoach((s) => s.setHighlight);
+  const activeCue = useCoach((s) => s.activeCue);
+  const selectCue = useCoach((s) => s.selectCue);
   const focus = useCoach((s) => s.focus);
   const celebration = useCoach((s) => s.celebration);
   const ghost = useCoach((s) => s.ghost);
@@ -104,11 +107,12 @@ export function CoachApp() {
   const showOnboarding = useCoach((s) => s.showOnboarding);
   const idx = DRILL_ORDER.indexOf(drillId);
   const doneCount = DRILL_ORDER.filter((id) => completed[id]).length;
+  const highlightHead = activeCue?.cue === 'head' && drillId !== 'comparison' && !ghost;
   const cameraLabel = {
     side: 'Side view',
     quarter: 'Three-quarter view',
     overhead: 'Overhead view',
-    front: 'Head-on view',
+    front: highlightHead ? 'Head-on · close-up' : 'Head-on view',
     under: 'Underwater view',
   }[camera];
   useEffect(() => {
@@ -261,13 +265,13 @@ export function CoachApp() {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {drill.tags.map((tag) => {
-                    const on = highlight === tag.cue;
+                    const on = activeCue === tag;
                     return (
                       <button
                         key={tag.label}
                         type="button"
                         aria-pressed={on}
-                        onClick={() => setHighlight(on ? null : tag.cue)}
+                        onClick={() => selectCue(tag)}
                         className={cn('cue-button', on && 'is-active')}
                       >
                         {tag.label}
@@ -277,6 +281,9 @@ export function CoachApp() {
                 </div>
               </div>
             </section>
+            <div role="status" className="cue-caption">
+              {activeCue && <><strong>{activeCue.label}</strong> {activeCue.tip}</>}
+            </div>
             <PlaybackDock />
             <div className="workspace-footer">
               <span>
@@ -291,6 +298,9 @@ export function CoachApp() {
                 <div className="shortcut-popover">
                   <p>
                     <kbd>Space</kbd>Play / pause
+                  </p>
+                  <p>
+                    <kbd>, / .</kbd>Back / forward one frame
                   </p>
                   <p>
                     <kbd>1–5</kbd>Camera views

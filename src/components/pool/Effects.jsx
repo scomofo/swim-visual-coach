@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { evaluateDrag } from "../../lib/swim/drag";
@@ -37,7 +37,7 @@ function Bubbles({
     }
     points.geometry.attributes.position.needsUpdate = true;
   }, { ambient: true });
-  return <points ref={ref}>
+  return <points ref={ref} frustumCulled={false}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
@@ -51,6 +51,16 @@ function Bubbles({
   />
     </points>;
 }
+// A jump replaces the clock. Do not leave a splash or a wake suspended
+// from a previous point in the lane while inspecting a paused frame.
+function useClearTrail(clock, ref, life) {
+  useLayoutEffect(() => {
+    life.current.fill(0);
+    const attr = ref.current.geometry.attributes.position;
+    for (let i = 0; i < attr.count; i++) attr.setY(i, -10);
+    attr.needsUpdate = true;
+  }, [clock, ref, life]);
+}
 function Splash({
   clock,
   profile,
@@ -61,8 +71,12 @@ function Splash({
   const positions = useMemo(() => new Float32Array(n * 3), []);
   const velocities = useRef(new Float32Array(n * 3));
   const life = useRef(new Float32Array(n));
+  useClearTrail(clock, ref, life);
   const prevRight = useRef(false);
   const prevLeft = useRef(false);
+  useLayoutEffect(() => {
+    prevLeft.current = prevRight.current = false;
+  }, [clock]);
   usePlaybackFrame((_, dt) => {
     const points = ref.current;
     if (!points) return;
@@ -103,7 +117,7 @@ function Splash({
     }
     points.geometry.attributes.position.needsUpdate = true;
   }, { ambient: true });
-  return <points ref={ref}>
+  return <points ref={ref} frustumCulled={false}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
@@ -134,6 +148,7 @@ function Wake({
     return a;
   }, []);
   const life = useRef(new Float32Array(n));
+  useClearTrail(clock, ref, life);
   const spawn = useRef(0);
   usePlaybackFrame((_, dt) => {
     const points = ref.current;
@@ -143,7 +158,7 @@ function Wake({
     const d = dt;
     const arr = points.geometry.attributes.position.array;
     const spread = 0.08 + drag.area * 0.55 + drag.wave * 0.35;
-    const rate = 8 + drag.total * 42;
+    const rate = profile.speed > 0 ? 8 + drag.total * 42 : 0;
     spawn.current += rate * d;
     while (spawn.current >= 1) {
       spawn.current -= 1;
@@ -179,7 +194,7 @@ function Wake({
       mat.current.color.set(drag.total > 0.55 ? "#d4a07a" : "#b7ddd8");
     }
   }, { ambient: true });
-  return <points ref={ref} renderOrder={2}>
+  return <points ref={ref} frustumCulled={false} renderOrder={2}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
@@ -212,7 +227,8 @@ function FrontalArea({
     mesh.position.set(pose.x + 1.05, pose.y + 0.02, pose.z);
     const h = 0.2 + drag.area * 0.55;
     const w = 0.16 + drag.area * 0.5;
-    mesh.scale.set(1, h / 0.5, w / 0.5);
+    // The circle lies in local XY before its rotation into the lane.
+    mesh.scale.set(w / 0.5, h / 0.5, 1);
     if (mat.current) {
       mat.current.color.set(drag.area > 0.5 ? "#d4a07a" : "#8fd0c8");
       mat.current.opacity = 0.14 + drag.area * 0.18;

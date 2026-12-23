@@ -21,10 +21,28 @@ describe('pose', () => {
           expect(Math.abs(after[joint] - before[joint]), `${mode}/${cycle}/${joint}`).toBeLessThan(0.01);
         }
         for (const side of ['leftArm', 'rightArm']) {
-          for (const joint of ['rx', 'ry', 'rz', 'elbow', 'wrist']) {
+          const turn = before[side].shoulder.angleTo(after[side].shoulder);
+          expect(turn, `${mode}/${cycle}/${side}/shoulder`).toBeLessThan(0.01);
+          for (const joint of ['elbow', 'wrist']) {
             expect(Math.abs(after[side][joint] - before[side][joint]), `${mode}/${cycle}/${side}/${joint}`).toBeLessThan(0.01);
           }
         }
+      }
+    }
+  });
+
+  it.each(['correct', 'error'])('keeps shoulder rotations stable during seeks (%s)', (mode) => {
+    const profile = getProfile('rhythm', mode);
+    const poseAt = (phase) => evaluatePose(profile, profile.cycle * phase);
+    const phases = [0.48, 0.56, 0.68, 0.71, 0.74, 0.85, 0.935, 1];
+    const expected = phases.map(poseAt);
+    for (const i of [6, 1, 5, 0, 7, 4, 3, 2]) {
+      const pose = poseAt(phases[i]);
+      for (const side of ['leftArm', 'rightArm']) {
+        expect(pose[side].shoulder.length()).toBeCloseTo(1, 8);
+        expect(pose[side]).toEqual(expected[i][side]);
+        expect(pose[side].elbow).toBeGreaterThan(0);
+        expect(pose[side].elbow).toBeLessThan(130 * Math.PI / 180);
       }
     }
   });

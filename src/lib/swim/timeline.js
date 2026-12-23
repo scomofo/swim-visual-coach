@@ -1,4 +1,4 @@
-import { ENTRY_END, ENTRY_START, LANE_LENGTH, strokePhase } from './pose';
+import { ENTRY_END, ENTRY_START, LANE_LENGTH, strokePhase, strokeTiming } from './stroke';
 
 export const FRAME_SECONDS = 1 / 30;
 const ENTRY_MID = (ENTRY_START + ENTRY_END) / 2;
@@ -11,9 +11,7 @@ export function hasStroke(profile) {
 // Each switch advances half a stroke cycle. Keep the phase unwrapped so
 // counts survive long glides, skipped frames and jumps in either direction.
 function phaseAt(profile, time) {
-  const cycles = time / profile.cycle;
-  const index = Math.floor(cycles);
-  return index * strokePhase(1, profile) + strokePhase(cycles - index, profile);
+  return strokeTiming(profile, time).rawPhase;
 }
 
 function totalEntries(profile, time) {

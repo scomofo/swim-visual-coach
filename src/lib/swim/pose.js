@@ -1,154 +1,89 @@
-const LANE_START = 3.2;
-const LANE_LENGTH = 18.6;
-const ENTRY_START = 0.9;
-const ENTRY_END = 0.97;
-function wrap01(t) {
-  return t - Math.floor(t);
-}
-function clamp(v, a, b) {
-  return Math.max(a, Math.min(b, v));
-}
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-function smooth(t) {
-  const x = clamp(t, 0, 1);
-  return x * x * (3 - 2 * x);
-}
+import { CubicInterpolant, Euler, Quaternion } from "three";
+import {
+  ENTRY_START, ENTRY_END, LANE_START, LANE_LENGTH, wrap01, smooth, strokePhase, strokeTiming
+} from "./stroke.js";
+
 function dtor(d) {
   return d * Math.PI / 180;
 }
 function kf(t, rz, ry, rx, elbow, wrist = 0) {
-  return {
-    t,
-    rz: dtor(rz),
-    ry: dtor(ry),
-    rx: dtor(rx),
-    elbow: dtor(elbow),
-    wrist: dtor(wrist)
-  };
+  const shoulder = new Quaternion().setFromEuler(new Euler(dtor(rx), dtor(ry), dtor(rz)));
+  return { t, shoulder, elbow: dtor(elbow), wrist: dtor(wrist) };
 }
-const TI_RIGHT = [
+
+// Pad each end with neighbours from the adjacent stroke. This carries
+// angular velocity through the cycle boundary and through every keyframe.
+// The long pauses in switch drills still come from strokePhase.
+function armTrack(frames) {
+  const times = [];
+  const values = [];
+  let previous;
+  for (let i = -1; i < frames.length + 2; i++) {
+    const { t, shoulder, elbow, wrist } = frames.at(i % frames.length);
+    const q = shoulder.clone();
+    // q and -q represent the same orientation. Stay on the short arc,
+    // including when the windmill arm passes 180 degrees at the hip.
+    if (previous && previous.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    times.push(t + Math.floor(i / frames.length));
+    values.push(q.x, q.y, q.z, q.w, elbow, wrist);
+    previous = q;
+  }
+  return new CubicInterpolant(new Float64Array(times), new Float64Array(values), 6);
+}
+
+const TI_RIGHT = armTrack([
   // Rotate at the shoulder to anchor on the same side of the centreline.
   kf(0, -4, 4, -45, 11, 10),
   kf(0.08, -15, -4, -20, 58, 8),
   kf(0.18, -44, -14, -14, 99, 6),
   kf(0.30, -93, -2, 8, 71, 2),
-  kf(0.42, -145, -19, -11, 39, 4),
-  kf(0.50, -163, -15, -49, 29, 6),
+  kf(0.42, -142, -14, -19, 33, 4),
+  kf(0.50, -156, -14, -46, 31, 6),
   // Elbow leads out of the water, wrist follows, then the hand spears in.
   kf(0.54, -158, -12, -86, 45, 10),
   kf(0.59, -136, -16, -117, 76, 10),
-  kf(0.64, -110, -24, -127, 103, 10),
-  kf(0.68, -97, -52, -138, 106, 10),
-  kf(0.70, -48, -76, -101, 111, 10),
-  kf(0.72, 48, -64, -9, 107, 10),
-  kf(0.75, 57, -9, 10, 87, 10),
-  kf(0.80, 54, 7, 19, 88, 10),
+  kf(0.64, -110, -24, -127, 108, 10),
+  kf(0.675, -94, -55, -143, 123, 10),
+  kf(0.708, -36, -78, -99, 126, 10),
+  kf(0.742, 56, -52, -15, 114, 10),
+  kf(0.778, 57, -16, -2, 89, 10),
+  kf(0.823, 46, 5, 4, 68, 10),
   kf(0.86, 40, 10, 6, 57, 10),
   kf(0.90, 32, 8, -9, 41, 6),
   kf(0.935, 29, 6, -13, 37, 6),
   kf(0.97, 8, 3, -12, 23, 6)
-];
-const WINDMILL_RIGHT = [
-  kf(0, -18, 18, 0, 8, 0),
-  kf(0.12, -58, 22, 4, 18, 0),
+]);
+const WINDMILL_RIGHT = armTrack([
+  // Deliberately straight, rushed recovery. Keep the arm clear of the head
+  // and distribute the turn over the whole arc from the hip to entry.
+  kf(0, -18, 14, 0, 8, 0),
+  kf(0.12, -58, 16, 4, 18, 0),
   kf(0.28, -110, 16, 2, 14, -6),
-  kf(0.44, -158, 10, 0, 10, -8),
-  kf(0.58, 86, 26, 8, 12, 0),
-  kf(0.74, 58, 24, 4, 10, 4),
-  kf(0.88, 16, 22, 2, 8, 6)
-];
-function sampleArm(frames, t) {
-  const u = wrap01(t);
-  let i = 0;
-  while (i < frames.length - 1 && frames[i + 1].t <= u) i += 1;
-  const a = frames[i];
-  const b = frames[(i + 1) % frames.length];
-  const bT = i === frames.length - 1 ? b.t + 1 : b.t;
-  const local = bT - a.t < 1e-6 ? 1 : (u - a.t) / (bT - a.t);
-  const s = smooth(local);
-  return {
-    rx: lerp(a.rx, b.rx, s),
-    ry: lerp(a.ry, b.ry, s),
-    // Crossing ±180° at the hip must continue into recovery above water.
-    rz: a.rz + Math.atan2(Math.sin(b.rz - a.rz), Math.cos(b.rz - a.rz)) * s,
-    elbow: lerp(a.elbow, b.elbow, s),
-    wrist: lerp(a.wrist, b.wrist, s)
-  };
+  kf(0.42, -158, 12, 0, 10, -8),
+  kf(0.52, 163, 13, 4, 12, -3),
+  kf(0.62, 119, 14, 10, 16, 1),
+  kf(0.72, 75, 14, 12, 14, 4),
+  kf(0.82, 34, 12, 10, 10, 6),
+  kf(0.935, -3, 12, 3, 8, 3)
+]);
+
+function sampleArm(track, phase, side) {
+  const [x, y, z, w, elbow, wrist] = track.evaluate(wrap01(phase));
+  // Reflect the shoulder across the swimmer's midline. Both elbows still
+  // flex around their own local Z axes without changing bone lengths.
+  const shoulder = new Quaternion(x * side, y * side, z, w).normalize();
+  return { shoulder, elbow, wrist };
 }
-function mirrorArm(arm) {
-  return {
-    rx: -arm.rx,
-    ry: -arm.ry,
-    rz: arm.rz,
-    elbow: arm.elbow,
-    wrist: arm.wrist
-  };
-}
+
 function streamlineArm(profile, sign) {
   const error = profile.armSet !== "ti";
+  const rx = dtor(error ? 28 : 9) * sign;
+  const ry = dtor(error ? 12 : 3) * sign;
   return {
-    rx: dtor(error ? 28 : 9) * sign,
-    ry: dtor(error ? 12 : 3) * sign,
-    rz: dtor(error ? -24 : -6),
+    shoulder: new Quaternion().setFromEuler(new Euler(rx, ry, dtor(error ? -24 : -6))),
     elbow: dtor(error ? 34 : 10),
     wrist: dtor(error ? 4 : 10)
   };
-}
-function remap(u, segs) {
-  let acc = 0;
-  for (const seg of segs) {
-    if (u <= acc + seg.span + 1e-6) {
-      const t = seg.span <= 1e-6 ? 1 : (u - acc) / seg.span;
-      return lerp(seg.a, seg.b, smooth(clamp(t, 0, 1)));
-    }
-    acc += seg.span;
-  }
-  return segs[segs.length - 1].b;
-}
-function strokePhase(u, profile) {
-  switch (profile.style) {
-    case "hold":
-    case "glide":
-    case "kickGlide":
-      return 0;
-    case "skate":
-      return remap(u, [
-        { span: 0.72, a: 0, b: 0 },
-        { span: 0.16, a: 0, b: 0.5 },
-        { span: 0.12, a: 0.5, b: 0.5 }
-      ]);
-    case "breatheSkate":
-      return remap(u, [
-        { span: 0.58, a: 0, b: 0 },
-        { span: 0.18, a: 0, b: 0.5 },
-        { span: 0.24, a: 0.5, b: 0.5 }
-      ]);
-    case "single":
-      return remap(u, [
-        { span: 0.58, a: 0, b: 0 },
-        { span: 0.2, a: 0, b: 0.5 },
-        { span: 0.22, a: 0.5, b: 0.5 }
-      ]);
-    case "triple":
-      return remap(u, [
-        { span: 0.12, a: 0, b: 0.5 },
-        { span: 0.08, a: 0.5, b: 0.5 },
-        { span: 0.12, a: 0.5, b: 1 },
-        { span: 0.08, a: 1, b: 1 },
-        { span: 0.12, a: 1, b: 1.5 },
-        { span: 0.48, a: 1.5, b: 1.5 }
-      ]);
-    case "longGlide":
-      return remap(u, [
-        { span: 0.38, a: 0, b: 1 },
-        { span: 0.62, a: 1, b: 1 }
-      ]);
-    case "full":
-    default:
-      return u;
-  }
 }
 function phaseName(profile, armPhase, u) {
   if (profile.style === "hold") return profile.kickMode === "still" ? "Rest" : "Unsteady";
@@ -188,23 +123,17 @@ function breathEnvelope(phase, every, cycleIndex, start = 0.58, end = 0.82) {
   return 0;
 }
 function evaluatePose(profile, time, zLane = 0) {
-  const cycleTime = time / Math.max(profile.cycle, 1e-3);
-  const cycleIndex = Math.floor(cycleTime);
-  const u = wrap01(cycleTime);
-  // An odd number of switches finishes on the opposite side. Start the next
-  // repetition there instead of teleporting the arms and torso back to zero.
-  const phaseAdvance = strokePhase(1, profile);
-  const rawPhase = cycleIndex * phaseAdvance + strokePhase(u, profile);
-  const armPhase = wrap01(rawPhase);
-  const frames = profile.armSet === "ti" ? TI_RIGHT : WINDMILL_RIGHT;
+  const { cycleIndex, u, phaseAdvance, armPhase, rightEntry, leftEntry, leftP } =
+    strokeTiming(profile, time);
+  const track = profile.armSet === "ti" ? TI_RIGHT : WINDMILL_RIGHT;
   let rightArm;
   let leftArm;
   if (profile.bothForward) {
     rightArm = streamlineArm(profile, 1);
     leftArm = streamlineArm(profile, -1);
   } else {
-    rightArm = sampleArm(frames, armPhase);
-    leftArm = mirrorArm(sampleArm(frames, armPhase + 0.5));
+    rightArm = sampleArm(track, armPhase, 1);
+    leftArm = sampleArm(track, armPhase + 0.5, -1);
   }
   const rollPhase = profile.bothForward ? 0 : Math.cos(armPhase * Math.PI * 2);
   const bodyRoll = rollPhase * profile.roll;
@@ -222,7 +151,6 @@ function evaluatePose(profile, time, zLane = 0) {
   const headRoll = profile.armSet === "ti" ? (turn - 1.18 * bodyRoll) / 1.3 : turn;
   const headYaw = breath * breathSide * (skateBreath || resting ? 0.12 : 0.06);
   const errorLift = profile.headPitch > 0 ? breath * 0.15 : 0;
-  const leftP = wrap01(armPhase + 0.5);
   const twoBeat = profile.kickMode === "twoBeat";
   const kickHz = twoBeat ? phaseAdvance / profile.cycle : profile.kickHz ?? 0;
   const flutter = profile.kickMode === "flutter" ? Math.sin(time * kickHz * Math.PI * 2) : 0;
@@ -242,8 +170,6 @@ function evaluatePose(profile, time, zLane = 0) {
   const press = (profile.chestPress ?? 0) * Math.sin(Math.PI * u) ** 2;
   const yawWobble = profile.wobble ? Math.sin(time * 6.2) * profile.wobble : 0;
   const rollWobble = profile.wobble ? Math.sin(time * 7.1) * profile.wobble * 0.6 : 0;
-  const rightEntry = !profile.bothForward && armPhase > ENTRY_START && armPhase < ENTRY_END;
-  const leftEntry = !profile.bothForward && leftP > ENTRY_START && leftP < ENTRY_END;
   const breathing = !resting && breath > 0.35;
   return {
     x,

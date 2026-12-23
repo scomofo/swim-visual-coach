@@ -1,9 +1,12 @@
 import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { extend, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { feet, hands } from './extremities';
+import { ElbowGeometry, JOINT_SPAN, JOINT_RADIUS, SIDES } from './armGeometry';
 import { ENTRY_START, evaluatePose } from '../../lib/swim/pose';
 import { makeCap, makeSkin, makeSuit } from './materials';
+
+extend({ ElbowGeometry });
 
 // Each cross-section is [distance along the bone, radius]. Rounded ends
 // overlap the next segment so a bent joint keeps a continuous silhouette.
@@ -11,24 +14,31 @@ function contour(...rings) {
   return rings.map(([x, radius]) => new THREE.Vector2(radius, x));
 }
 const upperArm = contour(
-  [-0.058, 0],
-  [-0.04, 0.046],
-  [0, 0.063],
-  [0.06, 0.06],
-  [0.13, 0.05],
-  [0.18, 0.049],
-  [0.29, 0.035],
-  [0.32, 0.034],
-  [0.34, 0],
+  [-0.078, 0],
+  [-0.071, 0.032],
+  [-0.053, 0.055],
+  [-0.028, 0.07],
+  [0, 0.076],
+  [0.035, 0.073],
+  [0.072, 0.064],
+  [0.11, 0.055],
+  [0.15, 0.053],
+  [0.182, 0.05],
+  [0.21, 0.044],
+  [0.32 - JOINT_SPAN, JOINT_RADIUS],
 );
 const forearm = contour(
-  [-0.024, 0],
-  [0, 0.035],
-  [0.05, 0.043],
-  [0.1, 0.04],
-  [0.21, 0.028],
-  [0.28, 0.023],
-  [0.297, 0],
+  [JOINT_SPAN, JOINT_RADIUS],
+  [0.105, 0.0415],
+  [0.13, 0.0395],
+  [0.16, 0.035],
+  [0.2, 0.0295],
+  [0.24, 0.024],
+  [0.267, 0.022],
+  [0.277, 0.02],
+  [0.288, 0.017],
+  [0.297, 0.012],
+  [0.3, 0],
 );
 const thigh = contour(
   [-0.06, 0],
@@ -65,12 +75,35 @@ const torso = contour(
   [-0.26, 0.109],
   [-0.18, 0.112],
   [-0.055, 0.14],
-  [0.07, 0.155],
-  [0.14, 0.147],
+  [0.058, 0.159],
+  [0.103, 0.165],
+  [0.135, 0.16],
+  [0.159, 0.147],
   [0.19, 0.104],
   [0.23, 0.059],
   [0.25, 0],
 );
+// The chest broadens and lifts around both shoulder sockets before tapering
+// into the neck. Build this shared surface once, in the chest's local frame.
+function makeTorso() {
+  const shape = new THREE.LatheGeometry(torso, 32).rotateZ(-Math.PI / 2).scale(0.82, 1, 1.45);
+  const { position, normal } = shape.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const distance = position.getX(i) - 0.1;
+    const weight = Math.exp(-((distance / 0.095) ** 2));
+    const width = 1 + 0.18 * weight;
+    const z = position.getZ(i);
+    position.setY(i, position.getY(i) + 0.025 * weight);
+    position.setZ(i, z * width);
+    // Transform the lathe normals too, keeping the seam smooth across the back.
+    const slope = (-2 * distance * weight) / 0.095 ** 2;
+    normal.setZ(i, normal.getZ(i) / width);
+    normal.setX(i, normal.getX(i) - slope * (0.025 * normal.getY(i) + 0.18 * z * normal.getZ(i)));
+  }
+  shape.normalizeNormals();
+  return shape;
+}
+const chest = makeTorso();
 const hips = contour(
   [-0.135, 0],
   [-0.1, 0.097],
@@ -84,7 +117,7 @@ const hips = contour(
 function Segment({ rings, material, scale }) {
   return (
     <mesh material={material} scale={scale} rotation={[0, 0, -Math.PI / 2]} renderOrder={2}>
-      <latheGeometry args={[rings, 18]} />
+      <latheGeometry args={[rings, SIDES]} />
     </mesh>
   );
 }
@@ -120,7 +153,7 @@ function Arm({ side, bind, skin, elbow, hand }) {
       <Segment rings={upperArm} material={skin} />
       <group ref={bind(prefix + 'Elbow')} position={[0.32, 0, 0]}>
         <mesh name={side + '-elbow'} material={elbow} renderOrder={2}>
-          <sphereGeometry args={[0.04, 16, 12]} />
+          <elbowGeometry ref={bind(prefix + 'ElbowSkin')} />
         </mesh>
         <Segment rings={forearm} material={skin} />
         <group name={side + '-wrist'} ref={bind(prefix + 'Wrist')} position={[0.28, 0, 0]}>
@@ -147,10 +180,10 @@ function applyPose(j, pose, legs) {
   j.head.rotation.set(pose.headRoll, pose.headYaw, pose.headPitch);
   const la = pose.leftArm;
   const ra = pose.rightArm;
-  j.lShoulder.rotation.set(la.rx, la.ry, la.rz);
+  j.lShoulder.quaternion.copy(la.shoulder);
   j.lElbow.rotation.set(0, 0, -la.elbow);
   j.lWrist.rotation.set(0, 0, la.wrist);
-  j.rShoulder.rotation.set(ra.rx, ra.ry, ra.rz);
+  j.rShoulder.quaternion.copy(ra.shoulder);
   j.rElbow.rotation.set(0, 0, -ra.elbow);
   j.rWrist.rotation.set(0, 0, ra.wrist);
   const ll = legs.leftLeg;
@@ -244,6 +277,8 @@ function Swimmer({
     // comparison, take only the leg angles so the upper bodies stay in sync.
     const legs = kickProfile ? evaluatePose(kickProfile, clock.current, zLane) : pose;
     applyPose(j, pose, legs);
+    j.lElbowSkin.bend(pose.leftArm.elbow);
+    j.rElbowSkin.bend(pose.rightArm.elbow);
     if (target && !ghost) {
       target.current.set(pose.x + 0.4, pose.y + 0.04, pose.z);
     }
@@ -301,7 +336,7 @@ function Swimmer({
         <Leg side="right" bind={bind} suit={hipMat} skin={rightLeg} />
         <group ref={bind('spine')} position={[0.14, 0.03, 0]}>
           <group ref={bind('chest')} position={[0.24, 0.02, 0]}>
-            <Segment rings={torso} material={chestMat} scale={[0.82, 1, 1.45]} />
+            <mesh geometry={chest} material={chestMat} renderOrder={2} />
             <Arm side="left" bind={bind} skin={armMat} elbow={elbowMat} hand={handMat} />
             <Arm side="right" bind={bind} skin={armMat} elbow={rightElbow} hand={rightHand} />
 

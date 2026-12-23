@@ -1,5 +1,5 @@
 import { DRILLS } from '../data/drills';
-import { evaluatePose } from './swim/pose';
+import { strokeTiming } from './swim/stroke';
 import { getProfile } from './swim/profiles';
 
 export function drillText(drill, mode) {
@@ -18,7 +18,7 @@ export function coachingLine({ drill, mode, activeCue, inspection, clock }) {
   const form = paired ? 'correct' : mode;
   const tip = activeCue && focalPointText(activeCue, form);
   if (!inspection) return tip || drillText(lesson, form);
-  const pose = evaluatePose(getProfile(drill, form), clock.current);
+  const timing = strokeTiming(getProfile(drill, form), clock.current);
   const selected = activeCue?.phase === inspection ? tip : null;
   const error = form === 'error';
   if (inspection === 'Breath') {
@@ -29,7 +29,7 @@ export function coachingLine({ drill, mode, activeCue, inspection, clock }) {
       : 'One goggle stays in the water as the mouth clears the surface.';
   }
   const entry = inspection === 'Entry';
-  const left = entry ? pose.leftEntry : pose.armPhase >= 0.5;
+  const left = entry ? timing.leftEntry : timing.armPhase >= 0.5;
   const side = left ? 'left' : 'right';
   if (entry && drill === 'twoBeatKick' && !error && (!selected || activeCue.cue === 'timing')) {
     return left ? 'Left hand in. Right foot down.' : 'Right hand in. Left foot down.';

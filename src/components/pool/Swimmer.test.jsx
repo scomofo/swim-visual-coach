@@ -113,6 +113,37 @@ describe('waterline and stroke geometry', () => {
     });
   });
 
+  it('clears the hips and brings both elbows and wrists forward without a snap', async () => {
+    await withSwimmer('rhythm', async ({ sample, part, position }) => {
+      // Check the arm relative to the moving swimmer, not the lane.
+      const step = 1 / (60 * getProfile('rhythm', 'correct').cycle);
+      for (const [side, offset, sign] of [
+        ['right', 0, 1],
+        ['left', 0.5, -1],
+      ]) {
+        for (let i = 40; i <= 52; i++) {
+          await sample(offset + i / 100);
+          const wrist = part('hips').worldToLocal(position(side + '-wrist'));
+          // The widest part of the suit extends 0.142 × 1.32 from the midline.
+          expect(wrist.z * sign).toBeGreaterThan(0.142 * 1.32);
+        }
+        for (const joint of ['elbow', 'wrist']) {
+          let previous;
+          for (let phase = 0.56; phase <= 0.89; phase += step) {
+            await sample(offset + phase);
+            const point = position(side + '-' + joint).sub(position('hips'));
+            if (previous) {
+              expect(point.x).toBeGreaterThan(previous.x);
+              // No jump larger than one wrist width per frame at 60 fps.
+              expect(point.distanceTo(previous)).toBeLessThan(0.045);
+            }
+            previous = point;
+          }
+        }
+      }
+    });
+  });
+
   it('keeps each wrist on its side and recovers above water with the elbow leading', async () => {
     await withSwimmer('rhythm', async ({ sample, position }) => {
       for (const [side, offset, sign] of [

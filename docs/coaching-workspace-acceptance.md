@@ -5,6 +5,29 @@ together on desktop. Playback controls are grouped beneath the stage, and full
 lesson instruction remains available in expandable notes. The narrow layout
 stacks these areas and lets the curriculum scroll within its own rail.
 
+## Guided Two-Beat Kick checks
+
+1. From **Common error**, open the guided lesson. Pause during the intro,
+   resume and replay. Listen for a single voice, including when entering from
+   **Narrate**. Switch tabs and confirm playback waits for you to return and resume.
+2. In **Connect**, watch the mint hand and amber foot markers on opposite
+   sides. In **Compare**, the upper swimmer should glide while the lower
+   swimmer keeps kicking. Check that the arms stay synchronized. Afterward
+   a single efficient swimmer should return, then the markers disappear.
+3. Start **Advanced**. Check the low point of the ankle and the return of the
+   resting foot before the unmarked demonstration. Use **Still frames** to
+   study the poses without moving the swimmer.
+4. In **Challenge**, wait after the prompt. There should be no markers or
+   automatic answer. Try a wrong answer, watch the replay and retry. Solve
+   both sides, then exit. Check that manual form, camera, and mastery are unchanged.
+5. Test audio and chapter changes on an iPhone in Safari and on desktop.
+   With audio unavailable, check that each step has a readable transcript and
+   waits for manual advance. Check **Replay step** after restoring audio.
+
+The Chromium suite plays the shipped audio on desktop and a touch viewport.
+It tests the controls and challenge flow. A device listening check is still
+needed to assess vocal quality and timing on a physical phone.
+
 ## Checking the demonstrations
 
 1. In **Two-Beat Kick**, use Side and Overhead at 1× and 0.25×. Count

@@ -51,6 +51,11 @@ export function createLessonPlayer(store, render) {
     if (index < 0 || index >= lines().length) return;
     aside = false;
     section = index;
+    // The last section demonstrates the target stroke after inspecting the error.
+    const state = store.getState();
+    if (inLesson() && state.audio && state.drill === 'twoBeatKick' && section === 4) {
+      state.setMode('correct');
+    }
     play();
   }
   function setFormat(value) {

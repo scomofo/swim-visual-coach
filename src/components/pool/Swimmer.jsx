@@ -1,10 +1,9 @@
 import { useMemo, useRef } from 'react';
-import { extend, useFrame } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { feet, hands } from './extremities';
 import { ENTRY_START, evaluatePose } from '../../lib/swim/pose';
 import { makeCap, makeSkin, makeSuit } from './materials';
-extend({ RoundedBoxGeometry });
 
 // Each cross-section is [distance along the bone, radius]. Rounded ends
 // overlap the next segment so a bent joint keeps a continuous silhouette.
@@ -39,6 +38,16 @@ const thigh = contour(
   [0.31, 0.052],
   [0.38, 0.045],
   [0.41, 0],
+);
+const shorts = contour(
+  [-0.099, 0],
+  [-0.065, 0.068],
+  [0, 0.082],
+  [0.115, 0.084],
+  [0.197, 0.078],
+  [0.202, 0.077],
+  [0.204, 0.072],
+  [0.204, 0],
 );
 const calf = contour(
   [-0.04, 0],
@@ -86,25 +95,18 @@ function Leg({ side, bind, suit, skin }) {
   return (
     <group ref={bind(prefix + 'Hip')} position={[0.03, -0.012, left ? -0.11 : 0.11]}>
       <Segment rings={thigh} material={skin} />
-      <mesh
-        material={suit}
-        position={[0.072, 0, 0]}
-        rotation={[0, 0, -Math.PI / 2]}
-        renderOrder={2}
-      >
-        <capsuleGeometry args={[0.084, 0.195, 6, 16]} />
-      </mesh>
+      <Segment rings={shorts} material={suit} />
       <group ref={bind(prefix + 'Knee')} position={[0.38, 0, 0]}>
         <Segment rings={calf} material={skin} />
         <mesh
           name={side + '-foot'}
+          geometry={feet[side]}
+          ref={bind(prefix + 'Foot')}
           position={[0.4, -0.015, 0]}
           rotation={[left ? 0.12 : -0.12, 0, 0.18]}
           material={skin}
           renderOrder={2}
-        >
-          <roundedBoxGeometry args={[0.2, 0.04, 0.085, 3, 0.02]} />
-        </mesh>
+        />
       </group>
     </group>
   );
@@ -124,28 +126,19 @@ function Arm({ side, bind, skin, elbow, hand }) {
         <group name={side + '-wrist'} ref={bind(prefix + 'Wrist')} position={[0.28, 0, 0]}>
           <mesh
             name={side + '-hand'}
+            geometry={hands[side]}
             position={[0.064, 0, 0]}
             rotation={[left ? 0.25 : -0.25, 0, -0.12]}
             material={hand}
             renderOrder={2}
-          >
-            <roundedBoxGeometry args={[0.182, 0.034, 0.08, 3, 0.017]} />
-          </mesh>
-          <mesh
-            material={hand}
-            position={[0.051, -0.008, left ? 0.039 : -0.039]}
-            rotation={[0, 0, -Math.PI / 2]}
-            renderOrder={2}
-          >
-            <capsuleGeometry args={[0.011, 0.045, 4, 10]} />
-          </mesh>
+          />
         </group>
       </group>
     </group>
   );
 }
 
-function applyPose(j, pose) {
+function applyPose(j, pose, legs) {
   j.root.position.set(pose.x, pose.y - pose.hipDrop * 0.35, pose.z);
   j.hips.rotation.set(pose.bodyRoll, pose.bodyYaw, pose.bodyPitch);
   j.spine.rotation.z = pose.bodyPitch * 0.22;
@@ -160,12 +153,15 @@ function applyPose(j, pose) {
   j.rShoulder.rotation.set(ra.rx, ra.ry, ra.rz);
   j.rElbow.rotation.set(0, 0, -ra.elbow);
   j.rWrist.rotation.set(0, 0, ra.wrist);
-  const ll = pose.leftLeg;
-  const rl = pose.rightLeg;
+  const ll = legs.leftLeg;
+  const rl = legs.rightLeg;
   j.lHip.rotation.set(ll.splay, 0, Math.PI + ll.hip);
   j.lKnee.rotation.set(0, 0, -ll.knee);
   j.rHip.rotation.set(rl.splay, 0, Math.PI + rl.hip);
   j.rKnee.rotation.set(0, 0, -rl.knee);
+  // The relaxed forefoot trails the downward beat at the ankle.
+  j.lFoot.rotation.z = 0.33 - ll.ankle;
+  j.rFoot.rotation.z = 0.33 - rl.ankle;
 }
 function setHighlight(mats, cue, parts) {
   for (const mat of mats) {
@@ -182,6 +178,7 @@ function setHighlight(mats, cue, parts) {
 }
 function Swimmer({
   profile,
+  kickProfile,
   clock,
   highlight = null,
   ghost = false,
@@ -243,7 +240,10 @@ function Swimmer({
     const j = joints.current;
     if (!j.root || !j.hips) return;
     const pose = evaluatePose(profile, clock.current, zLane);
-    applyPose(j, pose);
+    // A flutter also bobs the torso in the full error model. In the guided
+    // comparison, take only the leg angles so the upper bodies stay in sync.
+    const legs = kickProfile ? evaluatePose(kickProfile, clock.current, zLane) : pose;
+    applyPose(j, pose, legs);
     if (target && !ghost) {
       target.current.set(pose.x + 0.4, pose.y + 0.04, pose.z);
     }
@@ -295,7 +295,7 @@ function Swimmer({
       scale={1.14}
       renderOrder={2}
     >
-      <group ref={bind('hips')}>
+      <group name="hips" ref={bind('hips')}>
         <Segment rings={hips} material={hipMat} scale={[0.92, 1, 1.32]} />
         <Leg side="left" bind={bind} suit={hipMat} skin={kickMat} />
         <Leg side="right" bind={bind} suit={hipMat} skin={rightLeg} />

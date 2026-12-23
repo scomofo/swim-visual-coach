@@ -97,6 +97,18 @@ describe('spoken curriculum', () => {
     expect(snapshot.section).toBe(4);
   });
 
+  it('returns to efficient form after the two-beat comparison without repeating speech', () => {
+    state().setDrill('twoBeatKick');
+    state().setAudio(true);
+    player.goTo(3);
+    state().setMode('error');
+    expect(state().mode).toBe('error');
+    finish();
+    expect(state().mode).toBe('correct');
+    expect(last().text).toBe(lessonScript(state())[4]);
+    expect(synth.speak).toHaveBeenCalledTimes(3);
+  });
+
   it('uses the actual paused side on jumps without narrating frame ticks or camera changes', () => {
     state().setDrill('twoBeatKick');
     state().setAudio(true);

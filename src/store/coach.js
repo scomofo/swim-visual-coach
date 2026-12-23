@@ -75,6 +75,7 @@ export const useCoach = create((set, get) => ({
   ghost: false,
   guides: true,
   audio: false,
+  guide: null,
   voice: null,
   speechRate: NARRATION_RATE,
   focus: false,

@@ -4,6 +4,30 @@ Study Total Immersion freestyle from five fixed camera angles. Pick one
 coaching cue, compare efficient form with a common error, and inspect the
 swimmer's position at the moment a hand enters the water.
 
+## Try the guided Two-Beat Kick lesson
+
+Open **Two-Beat Kick**, choose **Fundamentals** (2 min 56 sec) or
+**Advanced** (3 min 22 sec), then choose **Start guided lesson**.
+These durations cover the narration. Take as long as you like to answer.
+
+- **Watch** follows the hand and foot in close-up. **Connect** puts them
+  together at quarter speed and shows the turn from underwater.
+- **Compare** lines up the hand entries in two lanes so you can isolate the
+  extra kicks. Advanced adds a closer look at ankle timing and the resting foot.
+- **Challenge** freezes just before entry on each side. Choose the foot, watch
+  the replay and retry any missed pairing. Mastery stays under your control.
+- Pause, replay, mute or use **Still frames**. Reduced motion starts with stills.
+  The transcript stays visible. If audio fails, advance with the arrows or
+  replay to retry. **Exit lesson** or Escape returns to manual practice.
+
+This lesson plays 18 self-hosted MP3 clips on demand, with no speech service
+or API key. The AI voice was rendered offline with
+[Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M)
+and the stock American English `af_heart` voice. The voice model stays out of
+the app. When editing a line in `src/data/kickScript.json`, replace its matching
+file in `public/audio/two-beat` and verify the spoken cue against the camera
+timing in `src/lib/kickTour.js`.
+
 ## Inspect a stroke
 
 - In **Two-Beat Kick**, select **Entry timing**. The swimmer pauses at entry
@@ -19,7 +43,7 @@ swimmer's position at the moment a hand enters the water.
   paired view, the count follows the efficient swimmer. It describes the
   animation and does not measure your own stroke count.
 
-## Listen to a lesson
+## Listen during manual practice
 
 Choose **Narrate** beside the frame controls. The first time you turn it on,
 **Full lesson** plays five short sections. The coach points out the movement,

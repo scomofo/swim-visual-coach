@@ -8,6 +8,7 @@ import { movementLabel, strokesThisLength } from '../../lib/swim/timeline';
 import { getProfile } from '../../lib/swim/profiles';
 import { usePlaybackFrame } from '../../hooks/usePlaybackFrame';
 import { Swimmer } from './Swimmer';
+import { KickScene } from './KickScene';
 import { Water } from './Water';
 import { Lights, PoolEnv } from './PoolEnv';
 import { CameraRig } from './CameraRig';
@@ -138,6 +139,7 @@ export function PoolScene() {
 }
 
 export function PoolCanvas({ canvasRef }) {
+  const guide = useCoach((s) => s.guide);
   return (
     <Canvas
       ref={canvasRef}
@@ -157,7 +159,7 @@ export function PoolCanvas({ canvasRef }) {
       }}
     >
       <Suspense fallback={null}>
-        <PoolScene />
+        {guide ? <KickScene guide={guide} /> : <PoolScene />}
       </Suspense>
     </Canvas>
   );

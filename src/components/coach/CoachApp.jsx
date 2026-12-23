@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, Check, Keyboard, Waves } from 'lucide-react';
 import { DRILLS, DRILL_ORDER } from '../../data/drills';
 import { focalPointText } from '../../lib/coaching';
 import { cn } from '../../lib/utils';
 import { useCoach } from '../../store/coach';
+import { createKickPlayer } from '../../lib/kickPlayer';
+import { KickGuide, KickLaunch } from './KickGuide';
 import { LaneView } from './LaneView';
 import { Onboarding } from './Onboarding';
 import { PlaybackDock } from './PlaybackDock';
@@ -16,7 +18,7 @@ function useHotkeys() {
     const onKey = (e) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const s = useCoach.getState();
-      if (s.showOnboarding) return;
+      if (s.showOnboarding || s.guide) return;
       if (e.key === 'Escape' && s.focus) {
         s.setFocus(false);
         return;
@@ -62,12 +64,13 @@ function useHotkeys() {
   }, []);
 }
 
-function useReducedMotionPause() {
+function useReducedMotionPause(player) {
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const apply = () => {
       useCoach.getState().setReducedMotion(media.matches);
+      if (media.matches && useCoach.getState().guide) player.setMotion(false);
     };
     apply();
     if (media.addEventListener) {
@@ -76,10 +79,14 @@ function useReducedMotionPause() {
     }
     media.addListener(apply);
     return () => media.removeListener(apply);
-  }, []);
+  }, [player]);
 }
 
 export function CoachApp() {
+  const [player] = useState(() => createKickPlayer(useCoach));
+  const [advanced, setAdvanced] = useState(false);
+  const guide = useCoach((s) => s.guide);
+  useEffect(() => () => player.exit(), [player]);
   const hydrate = useCoach((s) => s.hydrate);
   const drillId = useCoach((s) => s.drill);
   const drill = DRILLS[drillId];
@@ -107,7 +114,9 @@ export function CoachApp() {
     hydrate();
   }, [hydrate]);
   useHotkeys();
-  useReducedMotionPause();
+  useReducedMotionPause(player);
+
+  if (guide) return <KickGuide guide={guide} player={player} />;
 
   return (
     <div className="coach-app min-h-dvh bg-bg text-fg">
@@ -196,6 +205,9 @@ export function CoachApp() {
                 )}
               </span>
             </div>
+            {drillId === 'twoBeatKick' && !focus && (
+              <KickLaunch player={player} advanced={advanced} setAdvanced={setAdvanced} />
+            )}
             <section
               data-testid="visualization"
               aria-label="Interactive swimming demonstration"

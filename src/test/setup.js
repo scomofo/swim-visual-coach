@@ -47,6 +47,7 @@ afterEach(() => {
     ghost: false,
     guides: true,
     audio: false,
+    guide: null,
     voice: null,
     speechRate: NARRATION_RATE,
     inspection: null,

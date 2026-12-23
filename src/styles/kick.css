@@ -1,0 +1,379 @@
+.kick-launch,
+.kick-header,
+.kick-controls,
+.kick-launch p,
+.kick-success,
+.kick-header button,
+.kick-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kick-launch {
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid #8fd0c836;
+  border-radius: 14px;
+  background: #16394480;
+  font-size: 14px;
+}
+.kick-launch > div {
+  margin-right: auto;
+}
+.kick-launch p {
+  color: #bef0e8;
+  font-weight: 500;
+}
+.kick-launch small {
+  color: #afc9d1;
+}
+.kick-launch select,
+.kick-answers button,
+.kick-header button {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  padding: 0 12px;
+  color: var(--color-fg);
+  background: #0c202b;
+  min-height: 44px;
+  font-size: 14px;
+}
+.kick-action {
+  padding: 0 16px;
+  min-height: 44px;
+  justify-content: center;
+  border-radius: 10px;
+  font-weight: 500;
+  background: #98e5d8;
+  color: #062127;
+}
+.kick-action:hover {
+  background: #baffef;
+}
+.kick-shell {
+  max-width: 1432px;
+  margin: auto;
+  padding: clamp(18px, 4vw, 54px);
+}
+.kick-header {
+  gap: 16px;
+}
+.kick-header .brand-icon {
+  width: 52px;
+  height: 52px;
+}
+.kick-header button {
+  margin-left: auto;
+}
+.kick-header h1 {
+  margin-top: 3px;
+  font-weight: 500;
+  font-size: clamp(24px, 2.6vw, 36px);
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+  outline: none;
+}
+.kick-meta,
+.kick-index {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 500;
+  color: #9dbcc7;
+}
+.kick-chapters {
+  margin: clamp(18px, 2.5vw, 36px) 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.kick-chapters button {
+  text-align: left;
+  font-weight: 500;
+  min-height: 46px;
+  padding: 6px 0 14px;
+  color: #a4bbc4;
+  border-bottom: 2px solid var(--color-border);
+}
+.kick-chapters span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-right: 10px;
+  color: #87a4ab;
+}
+.kick-chapters [aria-current],
+.kick-chapters button:hover {
+  color: #aaf4e7;
+  border-color: #8fd0c8;
+}
+.kick-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(295px, 1fr);
+  gap: clamp(24px, 3.5vw, 52px);
+  align-items: start;
+}
+.kick-guide .kick-stage {
+  height: auto;
+  aspect-ratio: 1.62;
+  isolation: isolate;
+}
+.kick-stage > div:first-child {
+  position: absolute !important;
+  inset: 0;
+}
+.kick-view {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  border-radius: 7px;
+  background: #031822d9;
+  border: 1px solid #abe1df36;
+  color: #b4fff0;
+  padding: 5px 10px;
+  font-size: 13px;
+  pointer-events: none;
+}
+.kick-error {
+  top: calc(50% + 12px);
+  color: #ffcc96;
+}
+.kick-progress {
+  overflow: hidden;
+  margin: 16px 0 12px;
+  height: 4px;
+  border-radius: 4px;
+  background: #213944;
+}
+.kick-progress span {
+  display: block;
+  background: #98e5d8;
+  height: 100%;
+  transform-origin: left;
+}
+.kick-controls button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.kick-controls .kick-play {
+  background: #98e5d8;
+  color: #062127;
+}
+.kick-controls button:disabled {
+  opacity: 0.3;
+}
+.kick-controls button:enabled:hover,
+.kick-header button:hover,
+.kick-answers button:hover {
+  background: #20414b;
+}
+.kick-controls .kick-play:enabled:hover {
+  background: #baffef;
+}
+.kick-controls label {
+  display: flex;
+  margin-left: auto;
+  text-align: left;
+  align-items: center;
+  gap: 8px;
+  color: #b4cbd3;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.kick-controls input {
+  width: 16px;
+  height: 16px;
+  accent-color: #98e5d8;
+}
+.kick-notes {
+  padding-top: clamp(10px, 2vw, 30px);
+}
+.kick-index {
+  color: #99e8da;
+  margin-bottom: 18px;
+}
+.kick-notes h2 {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  font-size: clamp(29px, 3vw, 42px);
+  line-height: 1.12;
+}
+.kick-transcript {
+  margin-top: 20px;
+  font-size: clamp(19px, 1.6vw, 24px);
+  color: #c0d4dc;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.kick-success,
+.kick-retry {
+  font-weight: 500;
+  color: #98e5d8;
+  margin-bottom: 10px;
+}
+.kick-retry {
+  color: #ffbf76;
+}
+.kick-summary {
+  color: #b4cbd3;
+  margin-top: 18px;
+  font-size: 15px;
+}
+.kick-answers,
+.kick-notes .kick-action {
+  margin-top: 22px;
+}
+.kick-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.kick-answers button {
+  font-size: 17px;
+  min-height: 52px;
+  color: #b4fff0;
+  border-color: #99e8da70;
+}
+@media (max-width: 850px) {
+  .kick-shell {
+    max-width: 720px;
+    padding: 18px;
+  }
+  .kick-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .kick-notes {
+    padding-top: 0;
+  }
+  .kick-transcript {
+    font-size: 18px;
+    line-height: 1.45;
+    margin-top: 10px;
+  }
+  .kick-index {
+    margin-bottom: 8px;
+  }
+  .kick-notes .kick-action {
+    width: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .kick-launch .kick-action {
+    width: 100%;
+  }
+  .kick-shell {
+    padding: 16px 12px 28px;
+  }
+  .kick-header .brand-icon,
+  .kick-chapters span {
+    display: none;
+  }
+  .kick-meta {
+    letter-spacing: 0.08em;
+    font-size: 10px;
+  }
+  .kick-header {
+    gap: 4px;
+  }
+  .kick-header button {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .kick-chapters {
+    gap: 4px;
+    margin: 10px 0 16px;
+  }
+  .kick-chapters button {
+    text-align: center;
+    padding: 0;
+    font-size: 14px;
+  }
+  .kick-guide .kick-stage {
+    aspect-ratio: 1.29;
+  }
+  .kick-view {
+    font-size: 11px;
+    left: 8px;
+    padding: 3px 7px;
+  }
+  .kick-view:not(.kick-error) {
+    top: 8px;
+  }
+  .kick-error {
+    top: calc(50% + 6px);
+  }
+  .kick-progress {
+    margin: 12px 0 8px;
+  }
+  .kick-controls {
+    gap: 0;
+    flex-wrap: wrap;
+  }
+  .kick-controls label {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .kick-notes {
+    padding: 0 4px;
+  }
+  .kick-answers,
+  .kick-notes .kick-action {
+    margin-top: 16px;
+  }
+}
+
+@media (min-width: 680px) and (max-height: 520px) {
+  .kick-shell {
+    max-width: 960px;
+    padding: 8px 14px 16px;
+  }
+  .kick-header h1 {
+    font-size: 21px;
+  }
+  .kick-header .brand-icon {
+    display: none;
+  }
+  .kick-chapters {
+    margin: 0 0 10px;
+  }
+  .kick-chapters button {
+    padding: 4px 0;
+  }
+  .kick-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .kick-guide .kick-stage {
+    aspect-ratio: 2;
+  }
+  .kick-progress {
+    margin: 8px 0 4px;
+  }
+  .kick-controls {
+    gap: 0;
+  }
+  .kick-notes {
+    padding: 0;
+  }
+  .kick-notes h2 {
+    font-size: 23px;
+  }
+  .kick-index,
+  .kick-success,
+  .kick-retry {
+    margin-bottom: 5px;
+  }
+  .kick-transcript {
+    font-size: 16px;
+    margin-top: 8px;
+  }
+  .kick-answers,
+  .kick-notes .kick-action {
+    margin-top: 12px;
+  }
+}
